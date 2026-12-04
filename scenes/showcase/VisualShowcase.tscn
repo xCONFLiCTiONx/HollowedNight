@@ -1,0 +1,810 @@
+[gd_scene load_steps=58 format=3]
+
+[ext_resource type="Script" path="res://scripts/showcase_director.gd" id="1_dir"]
+[ext_resource type="Script" path="res://scripts/hud_controller.gd" id="2_hud"]
+[ext_resource type="Script" path="res://scripts/vessel_gauge_overlay.gd" id="3_gauge"]
+
+[ext_resource type="Texture2D" path="res://assets/backgrounds/bg_void_sky.png" id="4_sky"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/bg_nebula_far.png" id="5_nebfar"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/bg_nebula_mid.png" id="6_nebmid"]
+[ext_resource type="Texture2D" path="res://assets/sprites/celestial/moon_great_pale.png" id="7_moongreat"]
+[ext_resource type="Texture2D" path="res://assets/sprites/celestial/moon_secondary.png" id="8_moonsec"]
+[ext_resource type="Texture2D" path="res://assets/sprites/celestial/moon_distant_tiny.png" id="9_moontiny"]
+[ext_resource type="Texture2D" path="res://assets/sprites/celestial/orbital_ring_arc.png" id="10_ring"]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/structures/ruin_far_monolith_01.png" id="11_ruin1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/structures/ruin_far_monolith_02.png" id="12_ruin2"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ships/ship_distant_01.png" id="13_dship1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ships/ship_distant_02.png" id="14_dship2"]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/structures/station_sanctuary_spire.png" id="15_station"]
+[ext_resource type="Texture2D" path="res://assets/sprites/structures/station_sanctuary_glow.png" id="16_station_glow"]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/debris/debris_shard_01.png" id="17_deb1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/debris/debris_shard_02.png" id="18_deb2"]
+[ext_resource type="Texture2D" path="res://assets/sprites/debris/debris_shard_03.png" id="19_deb3"]
+[ext_resource type="Texture2D" path="res://assets/sprites/debris/debris_shard_04.png" id="20_deb4"]
+[ext_resource type="Texture2D" path="res://assets/sprites/debris/debris_shard_05.png" id="21_deb5"]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/ships/ship_nocturne_hero.png" id="22_hero"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ships/ship_nocturne_glow.png" id="23_hero_glow"]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/foreground/fg_left_viaduct_cliff.png" id="24_fgleft"]
+[ext_resource type="Texture2D" path="res://assets/sprites/foreground/fg_right_outcrop.png" id="25_fgright"]
+[ext_resource type="Texture2D" path="res://assets/sprites/foreground/flora_spore_01.png" id="26_fl1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/foreground/flora_spore_01_glow.png" id="27_fl1_g"]
+[ext_resource type="Texture2D" path="res://assets/sprites/foreground/flora_spore_02.png" id="28_fl2"]
+[ext_resource type="Texture2D" path="res://assets/sprites/foreground/flora_spore_02_glow.png" id="29_fl2_g"]
+[ext_resource type="Texture2D" path="res://assets/sprites/foreground/flora_spore_03.png" id="30_fl3"]
+[ext_resource type="Texture2D" path="res://assets/sprites/foreground/flora_spore_03_glow.png" id="31_fl3_g"]
+
+[ext_resource type="Texture2D" path="res://assets/vfx/vfx_soft_glow.png" id="32_softglow"]
+[ext_resource type="Texture2D" path="res://assets/vfx/vfx_mote_spark.png" id="33_mote"]
+[ext_resource type="Texture2D" path="res://assets/vfx/vfx_mist_ribbon.png" id="34_mist"]
+[ext_resource type="Texture2D" path="res://assets/vfx/vfx_vignette.png" id="35_vignette"]
+
+[ext_resource type="Texture2D" path="res://assets/ui/hud_vessel_crest.png" id="36_crest"]
+[ext_resource type="Texture2D" path="res://assets/ui/hud_frame_divider.png" id="37_divider"]
+[ext_resource type="Texture2D" path="res://assets/ui/hud_target_bracket.png" id="38_bracket"]
+[ext_resource type="Texture2D" path="res://assets/ui/hud_command_crest.png" id="39_cmd"]
+
+[ext_resource type="FontFile" path="res://assets/fonts/Cinzel-Variable.ttf" id="40_cinzel"]
+[ext_resource type="FontFile" path="res://assets/fonts/Exo2-Variable.ttf" id="41_exo2"]
+
+[ext_resource type="Shader" path="res://shaders/star_twinkle.gdshader" id="42_sh_star"]
+[ext_resource type="Shader" path="res://shaders/flora_sway.gdshader" id="43_sh_flora"]
+[ext_resource type="Shader" path="res://shaders/engine_trail.gdshader" id="44_sh_trail"]
+[ext_resource type="Shader" path="res://shaders/ambient_pulse.gdshader" id="45_sh_pulse"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_add"]
+blend_mode = 1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_stars"]
+shader = ExtResource("42_sh_star")
+shader_parameter/twinkle_speed = 0.82
+shader_parameter/twinkle_strength = 0.28
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_station_pulse"]
+shader = ExtResource("45_sh_pulse")
+shader_parameter/speed = 0.78
+shader_parameter/phase = 0.3
+shader_parameter/min_factor = 0.78
+shader_parameter/max_factor = 1.18
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hero_pulse"]
+shader = ExtResource("45_sh_pulse")
+shader_parameter/speed = 1.35
+shader_parameter/phase = 1.1
+shader_parameter/min_factor = 0.82
+shader_parameter/max_factor = 1.24
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_trail_center"]
+shader = ExtResource("44_sh_trail")
+shader_parameter/core_color = Color(0.96, 0.98, 1, 1)
+shader_parameter/edge_color = Color(0.48, 0.78, 1, 0.9)
+shader_parameter/flow_speed = 4.6
+shader_parameter/intensity = 1.22
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_trail_wing"]
+shader = ExtResource("44_sh_trail")
+shader_parameter/core_color = Color(0.82, 0.93, 1, 0.92)
+shader_parameter/edge_color = Color(0.36, 0.66, 0.98, 0.75)
+shader_parameter/flow_speed = 5.4
+shader_parameter/intensity = 0.78
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_flora1"]
+shader = ExtResource("43_sh_flora")
+shader_parameter/sway_amplitude = 4.2
+shader_parameter/sway_speed = 0.95
+shader_parameter/phase_offset = 0.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_flora2"]
+shader = ExtResource("43_sh_flora")
+shader_parameter/sway_amplitude = 5.0
+shader_parameter/sway_speed = 1.08
+shader_parameter/phase_offset = 1.7
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_flora3"]
+shader = ExtResource("43_sh_flora")
+shader_parameter/sway_amplitude = 3.6
+shader_parameter/sway_speed = 0.88
+shader_parameter/phase_offset = 3.1
+
+[sub_resource type="FontVariation" id="FontVariation_title"]
+base_font = ExtResource("40_cinzel")
+spacing_glyph = 5
+
+[sub_resource type="FontVariation" id="FontVariation_sub"]
+base_font = ExtResource("41_exo2")
+spacing_glyph = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud_pill"]
+bg_color = Color(0.0392157, 0.054902, 0.109804, 0.72)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.56, 0.64, 0.82, 0.34)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 12.0
+content_margin_top = 5.0
+content_margin_right = 12.0
+content_margin_bottom = 5.0
+
+[node name="VisualShowcase" type="Node2D"]
+script = ExtResource("1_dir")
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(832, 384)
+enabled = true
+
+[node name="Plane0_Sky" type="Node2D" parent="."]
+
+[node name="VoidSky" type="Sprite2D" parent="Plane0_Sky"]
+material = SubResource("ShaderMaterial_stars")
+position = Vector2(832, 384)
+scale = Vector2(1.28, 1.28)
+texture = ExtResource("4_sky")
+
+[node name="Plane1_NebulaFar" type="Node2D" parent="."]
+
+[node name="NebulaFar" type="Sprite2D" parent="Plane1_NebulaFar"]
+modulate = Color(0.94, 0.93, 1, 0.92)
+position = Vector2(860, 424)
+scale = Vector2(1.34, 1.34)
+texture = ExtResource("5_nebfar")
+
+[node name="NebulaMidA" type="Sprite2D" parent="Plane1_NebulaFar"]
+modulate = Color(0.86, 0.89, 1, 0.54)
+position = Vector2(1070, 475)
+scale = Vector2(1.16, 1.16)
+texture = ExtResource("6_nebmid")
+
+[node name="NebulaMidB" type="Sprite2D" parent="Plane1_NebulaFar"]
+modulate = Color(0.76, 0.80, 0.98, 0.32)
+position = Vector2(540, 515)
+rotation = 0.14
+scale = Vector2(0.85, 0.85)
+flip_h = true
+texture = ExtResource("6_nebmid")
+
+[node name="Plane2_GreatMoon" type="Node2D" parent="."]
+
+[node name="MoonLimbGlow" type="Sprite2D" parent="Plane2_GreatMoon"]
+material = SubResource("CanvasItemMaterial_add")
+modulate = Color(0.84, 0.89, 1, 0.24)
+position = Vector2(510, 210)
+scale = Vector2(3.4, 3.4)
+texture = ExtResource("32_softglow")
+
+[node name="GreatPaleMoon" type="Sprite2D" parent="Plane2_GreatMoon"]
+position = Vector2(408, 185)
+scale = Vector2(0.78, 0.78)
+texture = ExtResource("7_moongreat")
+
+[node name="Plane3_OrbitalRing" type="Node2D" parent="."]
+
+[node name="OrbitalRingArc" type="Sprite2D" parent="Plane3_OrbitalRing"]
+modulate = Color(0.92, 0.95, 1, 0.60)
+position = Vector2(915, 228)
+rotation = -0.075
+scale = Vector2(1.32, 1.16)
+texture = ExtResource("10_ring")
+
+[node name="SecondaryMoon" type="Sprite2D" parent="Plane3_OrbitalRing"]
+modulate = Color(0.84, 0.86, 0.98, 0.88)
+position = Vector2(1470, 588)
+scale = Vector2(0.47, 0.47)
+texture = ExtResource("8_moonsec")
+
+[node name="DistantTinyMoon" type="Sprite2D" parent="Plane3_OrbitalRing"]
+modulate = Color(0.78, 0.82, 0.95, 0.84)
+position = Vector2(1328, 76)
+scale = Vector2(0.36, 0.36)
+texture = ExtResource("9_moontiny")
+
+[node name="Plane4_DistantScale" type="Node2D" parent="."]
+
+[node name="FarRuin01" type="Sprite2D" parent="Plane4_DistantScale"]
+modulate = Color(0.56, 0.61, 0.80, 0.58)
+position = Vector2(368, 488)
+scale = Vector2(0.34, 0.34)
+texture = ExtResource("11_ruin1")
+
+[node name="FarRuin02" type="Sprite2D" parent="Plane4_DistantScale"]
+modulate = Color(0.64, 0.69, 0.86, 0.68)
+position = Vector2(1564, 334)
+scale = Vector2(0.40, 0.40)
+texture = ExtResource("12_ruin2")
+
+[node name="DistantShip01" type="Sprite2D" parent="Plane4_DistantScale"]
+modulate = Color(0.78, 0.84, 0.98, 0.86)
+position = Vector2(975, 146)
+scale = Vector2(0.36, 0.36)
+texture = ExtResource("13_dship1")
+
+[node name="DistantShip02" type="Sprite2D" parent="Plane4_DistantScale"]
+modulate = Color(0.74, 0.80, 0.96, 0.82)
+position = Vector2(785, 444)
+scale = Vector2(0.35, 0.35)
+texture = ExtResource("14_dship2")
+
+[node name="Plane5_Sanctuary" type="Node2D" parent="."]
+
+[node name="SanctuaryRoot" type="Node2D" parent="Plane5_Sanctuary"]
+position = Vector2(1196, 342)
+
+[node name="SanctuaryBackGlow" type="Sprite2D" parent="Plane5_Sanctuary/SanctuaryRoot"]
+material = SubResource("CanvasItemMaterial_add")
+modulate = Color(1, 0.93, 0.80, 0.21)
+position = Vector2(0, -14)
+scale = Vector2(2.45, 2.45)
+texture = ExtResource("32_softglow")
+
+[node name="SanctuarySprite" type="Sprite2D" parent="Plane5_Sanctuary/SanctuaryRoot"]
+scale = Vector2(0.55, 0.55)
+texture = ExtResource("15_station")
+
+[node name="SanctuaryEmissive" type="Sprite2D" parent="Plane5_Sanctuary/SanctuaryRoot"]
+material = SubResource("ShaderMaterial_station_pulse")
+modulate = Color(1, 0.96, 0.86, 0.95)
+scale = Vector2(0.55, 0.55)
+texture = ExtResource("16_station_glow")
+
+[node name="Plane6_Debris" type="Node2D" parent="."]
+
+[node name="DebrisShard04" type="Sprite2D" parent="Plane6_Debris"]
+modulate = Color(0.88, 0.90, 0.98, 0.96)
+position = Vector2(805, 578)
+rotation = -0.06
+scale = Vector2(0.41, 0.41)
+texture = ExtResource("20_deb4")
+
+[node name="DebrisShard05" type="Sprite2D" parent="Plane6_Debris"]
+modulate = Color(0.78, 0.82, 0.94, 0.86)
+position = Vector2(1572, 466)
+rotation = 0.08
+scale = Vector2(0.27, 0.27)
+texture = ExtResource("21_deb5")
+
+[node name="DebrisShard02" type="Sprite2D" parent="Plane6_Debris"]
+modulate = Color(0.80, 0.84, 0.94, 0.88)
+position = Vector2(912, 286)
+rotation = 0.12
+scale = Vector2(0.21, 0.21)
+texture = ExtResource("18_deb2")
+
+[node name="DebrisShard01" type="Sprite2D" parent="Plane6_Debris"]
+modulate = Color(0.84, 0.88, 0.96, 0.92)
+position = Vector2(1062, 628)
+rotation = -0.14
+scale = Vector2(0.24, 0.24)
+texture = ExtResource("17_deb1")
+
+[node name="DebrisShard03" type="Sprite2D" parent="Plane6_Debris"]
+modulate = Color(0.82, 0.86, 0.95, 0.90)
+position = Vector2(1312, 622)
+rotation = 0.07
+scale = Vector2(0.25, 0.25)
+texture = ExtResource("19_deb3")
+
+[node name="Plane7_HeroShip" type="Node2D" parent="."]
+
+[node name="HeroVesselRoot" type="Node2D" parent="Plane7_HeroShip"]
+position = Vector2(618, 330)
+
+[node name="ContrailUpper" type="Line2D" parent="Plane7_HeroShip/HeroVesselRoot"]
+material = SubResource("ShaderMaterial_trail_wing")
+width = 3.8
+texture_mode = 2
+begin_cap_mode = 2
+end_cap_mode = 2
+
+[node name="ContrailLower" type="Line2D" parent="Plane7_HeroShip/HeroVesselRoot"]
+material = SubResource("ShaderMaterial_trail_wing")
+width = 3.8
+texture_mode = 2
+begin_cap_mode = 2
+end_cap_mode = 2
+
+[node name="ContrailCenter" type="Line2D" parent="Plane7_HeroShip/HeroVesselRoot"]
+material = SubResource("ShaderMaterial_trail_center")
+width = 9.5
+texture_mode = 2
+begin_cap_mode = 2
+end_cap_mode = 2
+
+[node name="IonTrailMotes" type="CPUParticles2D" parent="Plane7_HeroShip/HeroVesselRoot"]
+material = SubResource("CanvasItemMaterial_add")
+position = Vector2(-112, 2)
+amount = 16
+texture = ExtResource("33_mote")
+lifetime = 1.5
+preprocess = 1.0
+direction = Vector2(-1, 0)
+spread = 7.0
+gravity = Vector2(0, 0)
+initial_velocity_min = 120.0
+initial_velocity_max = 185.0
+scale_amount_min = 0.14
+scale_amount_max = 0.30
+color = Color(0.66, 0.88, 1, 0.45)
+
+[node name="HeroEngineHalo" type="Sprite2D" parent="Plane7_HeroShip/HeroVesselRoot"]
+material = SubResource("CanvasItemMaterial_add")
+modulate = Color(0.74, 0.91, 1, 0.44)
+position = Vector2(-50, 0)
+scale = Vector2(0.62, 0.62)
+texture = ExtResource("32_softglow")
+
+[node name="HeroSprite" type="Sprite2D" parent="Plane7_HeroShip/HeroVesselRoot"]
+scale = Vector2(0.32, 0.32)
+texture = ExtResource("22_hero")
+
+[node name="HeroEmissive" type="Sprite2D" parent="Plane7_HeroShip/HeroVesselRoot"]
+material = SubResource("ShaderMaterial_hero_pulse")
+scale = Vector2(0.32, 0.32)
+texture = ExtResource("23_hero_glow")
+
+[node name="Plane8_Foreground" type="Node2D" parent="."]
+
+[node name="ViaductWindowGlow" type="Sprite2D" parent="Plane8_Foreground"]
+material = SubResource("CanvasItemMaterial_add")
+modulate = Color(1, 0.94, 0.82, 0.14)
+position = Vector2(105, 290)
+scale = Vector2(1.4, 1.6)
+texture = ExtResource("32_softglow")
+
+[node name="LeftViaductCliff" type="Sprite2D" parent="Plane8_Foreground"]
+position = Vector2(188, 392)
+scale = Vector2(0.78, 0.78)
+texture = ExtResource("24_fgleft")
+
+[node name="RightOutcrop" type="Sprite2D" parent="Plane8_Foreground"]
+position = Vector2(1418, 598)
+scale = Vector2(0.62, 0.62)
+texture = ExtResource("25_fgright")
+
+[node name="Plane9_ForegroundFlora" type="Node2D" parent="."]
+
+[node name="FloraLedgeGlow1" type="Sprite2D" parent="Plane9_ForegroundFlora"]
+material = SubResource("CanvasItemMaterial_add")
+modulate = Color(0.98, 0.95, 0.86, 0.26)
+position = Vector2(298, 502)
+scale = Vector2(1.15, 1.15)
+texture = ExtResource("32_softglow")
+
+[node name="FloraSpore01" type="Sprite2D" parent="Plane9_ForegroundFlora"]
+material = SubResource("ShaderMaterial_flora1")
+position = Vector2(298, 512)
+scale = Vector2(0.46, 0.46)
+texture = ExtResource("26_fl1")
+
+[node name="FloraSpore01Glow" type="Sprite2D" parent="Plane9_ForegroundFlora/FloraSpore01"]
+material = SubResource("CanvasItemMaterial_add")
+modulate = Color(1, 0.97, 0.88, 0.66)
+texture = ExtResource("27_fl1_g")
+
+[node name="FloraLedgeGlow2" type="Sprite2D" parent="Plane9_ForegroundFlora"]
+material = SubResource("CanvasItemMaterial_add")
+modulate = Color(0.98, 0.95, 0.86, 0.24)
+position = Vector2(1534, 620)
+scale = Vector2(1.05, 1.05)
+texture = ExtResource("32_softglow")
+
+[node name="FloraSpore02" type="Sprite2D" parent="Plane9_ForegroundFlora"]
+material = SubResource("ShaderMaterial_flora2")
+position = Vector2(1534, 634)
+scale = Vector2(0.42, 0.42)
+texture = ExtResource("28_fl2")
+
+[node name="FloraSpore02Glow" type="Sprite2D" parent="Plane9_ForegroundFlora/FloraSpore02"]
+material = SubResource("CanvasItemMaterial_add")
+modulate = Color(1, 0.97, 0.88, 0.64)
+texture = ExtResource("29_fl2_g")
+
+[node name="FloraLedgeGlow3" type="Sprite2D" parent="Plane9_ForegroundFlora"]
+material = SubResource("CanvasItemMaterial_add")
+modulate = Color(0.98, 0.95, 0.86, 0.24)
+position = Vector2(126, 650)
+scale = Vector2(1.05, 1.05)
+texture = ExtResource("32_softglow")
+
+[node name="FloraSpore03" type="Sprite2D" parent="Plane9_ForegroundFlora"]
+material = SubResource("ShaderMaterial_flora3")
+position = Vector2(126, 662)
+scale = Vector2(0.42, 0.42)
+texture = ExtResource("30_fl3")
+
+[node name="FloraSpore03Glow" type="Sprite2D" parent="Plane9_ForegroundFlora/FloraSpore03"]
+material = SubResource("CanvasItemMaterial_add")
+modulate = Color(1, 0.97, 0.88, 0.62)
+texture = ExtResource("31_fl3_g")
+
+[node name="Plane10_Atmosphere" type="Node2D" parent="."]
+
+[node name="MistVeil" type="Sprite2D" parent="Plane10_Atmosphere"]
+modulate = Color(0.76, 0.82, 0.96, 0.13)
+position = Vector2(832, 628)
+scale = Vector2(1.85, 1.15)
+texture = ExtResource("34_mist")
+
+[node name="AmbientDustMotes" type="CPUParticles2D" parent="Plane10_Atmosphere"]
+material = SubResource("CanvasItemMaterial_add")
+position = Vector2(832, 410)
+amount = 26
+texture = ExtResource("33_mote")
+lifetime = 7.0
+preprocess = 4.0
+emission_shape = 3
+emission_rect_extents = Vector2(840, 380)
+direction = Vector2(-0.4, -1)
+spread = 35.0
+gravity = Vector2(0, 0)
+initial_velocity_min = 6.0
+initial_velocity_max = 16.0
+scale_amount_min = 0.08
+scale_amount_max = 0.24
+color = Color(0.90, 0.94, 1, 0.34)
+
+[node name="ScreenVignette" type="Sprite2D" parent="Plane10_Atmosphere"]
+position = Vector2(832, 384)
+scale = Vector2(1.66, 1.54)
+texture = ExtResource("35_vignette")
+
+[node name="HUDLayer" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="HUDRoot" type="MarginContainer" parent="HUDLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 18
+script = ExtResource("2_hud")
+
+[node name="WorldTargetAnchor" type="Control" parent="HUDLayer/HUDRoot"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="TargetReticle" type="Control" parent="HUDLayer/HUDRoot/WorldTargetAnchor"]
+anchors_preset = 0
+offset_left = -205.0
+offset_top = -185.0
+offset_right = 205.0
+offset_bottom = 185.0
+mouse_filter = 2
+
+[node name="ReticleGraphic" type="TextureRect" parent="HUDLayer/HUDRoot/WorldTargetAnchor/TargetReticle"]
+modulate = Color(0.95, 0.94, 0.90, 0.62)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+pivot_offset = Vector2(205, 185)
+texture = ExtResource("38_bracket")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TargetCaption" type="Label" parent="HUDLayer/HUDRoot/WorldTargetAnchor/TargetReticle"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -130.0
+offset_top = 6.0
+offset_right = 130.0
+offset_bottom = 28.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.96, 0.95, 0.90, 0.94)
+theme_override_colors/font_shadow_color = Color(0.02, 0.03, 0.06, 0.95)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.07, 0.88)
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/outline_size = 2
+theme_override_fonts/font = SubResource("FontVariation_sub")
+theme_override_font_sizes/font_size = 13
+text = "SANCTUARY SPIRE  ·  2.4 KM"
+horizontal_alignment = 1
+
+[node name="MainLayout" type="VBoxContainer" parent="HUDLayer/HUDRoot"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="TopBar" type="HBoxContainer" parent="HUDLayer/HUDRoot/MainLayout"]
+layout_mode = 2
+mouse_filter = 2
+alignment = 1
+
+[node name="LeftVesselBlock" type="HBoxContainer" parent="HUDLayer/HUDRoot/MainLayout/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 2
+theme_override_constants/separation = 12
+
+[node name="VesselCrestPanel" type="Control" parent="HUDLayer/HUDRoot/MainLayout/TopBar/LeftVesselBlock"]
+custom_minimum_size = Vector2(76, 76)
+layout_mode = 2
+
+[node name="CrestIcon" type="TextureRect" parent="HUDLayer/HUDRoot/MainLayout/TopBar/LeftVesselBlock/VesselCrestPanel"]
+modulate = Color(0.95, 0.94, 0.90, 0.92)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("36_crest")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="GaugeOverlay" type="Control" parent="HUDLayer/HUDRoot/MainLayout/TopBar/LeftVesselBlock/VesselCrestPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("3_gauge")
+
+[node name="VesselTextStack" type="VBoxContainer" parent="HUDLayer/HUDRoot/MainLayout/TopBar/LeftVesselBlock"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 4
+
+[node name="VesselTitle" type="Label" parent="HUDLayer/HUDRoot/MainLayout/TopBar/LeftVesselBlock/VesselTextStack"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.95, 0.91, 0.96)
+theme_override_colors/font_shadow_color = Color(0.02, 0.03, 0.07, 0.9)
+theme_override_constants/shadow_offset_y = 1
+theme_override_fonts/font = SubResource("FontVariation_title")
+theme_override_font_sizes/font_size = 18
+text = "NOCTURNE-IV"
+
+[node name="HullStatus" type="Label" parent="HUDLayer/HUDRoot/MainLayout/TopBar/LeftVesselBlock/VesselTextStack"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.82, 1, 0.94)
+theme_override_colors/font_shadow_color = Color(0.02, 0.03, 0.07, 0.9)
+theme_override_constants/shadow_offset_y = 1
+theme_override_fonts/font = SubResource("FontVariation_sub")
+theme_override_font_sizes/font_size = 13
+text = "HULL 88%  ·  AEGIS 74%"
+
+[node name="PipRow" type="HBoxContainer" parent="HUDLayer/HUDRoot/MainLayout/TopBar/LeftVesselBlock/VesselTextStack"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Pip1" type="ColorRect" parent="HUDLayer/HUDRoot/MainLayout/TopBar/LeftVesselBlock/VesselTextStack/PipRow"]
+custom_minimum_size = Vector2(18, 4)
+layout_mode = 2
+color = Color(0.95, 0.93, 0.86, 0.92)
+
+[node name="Pip2" type="ColorRect" parent="HUDLayer/HUDRoot/MainLayout/TopBar/LeftVesselBlock/VesselTextStack/PipRow"]
+custom_minimum_size = Vector2(18, 4)
+layout_mode = 2
+color = Color(0.95, 0.93, 0.86, 0.92)
+
+[node name="Pip3" type="ColorRect" parent="HUDLayer/HUDRoot/MainLayout/TopBar/LeftVesselBlock/VesselTextStack/PipRow"]
+custom_minimum_size = Vector2(18, 4)
+layout_mode = 2
+color = Color(0.56, 0.78, 1, 0.88)
+
+[node name="Pip4" type="ColorRect" parent="HUDLayer/HUDRoot/MainLayout/TopBar/LeftVesselBlock/VesselTextStack/PipRow"]
+custom_minimum_size = Vector2(18, 4)
+layout_mode = 2
+color = Color(0.32, 0.38, 0.56, 0.45)
+
+[node name="CenterSectorBlock" type="VBoxContainer" parent="HUDLayer/HUDRoot/MainLayout/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 6
+alignment = 1
+theme_override_constants/separation = 2
+
+[node name="GameTitle" type="Label" parent="HUDLayer/HUDRoot/MainLayout/TopBar/CenterSectorBlock"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.97, 0.96, 0.92, 0.96)
+theme_override_colors/font_shadow_color = Color(0.02, 0.03, 0.07, 0.95)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.07, 0.88)
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = SubResource("FontVariation_title")
+theme_override_font_sizes/font_size = 22
+text = "HOLLOWEDNIGHT"
+horizontal_alignment = 1
+
+[node name="Divider" type="TextureRect" parent="HUDLayer/HUDRoot/MainLayout/TopBar/CenterSectorBlock"]
+custom_minimum_size = Vector2(320, 14)
+layout_mode = 2
+texture = ExtResource("37_divider")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SectorSub" type="Label" parent="HUDLayer/HUDRoot/MainLayout/TopBar/CenterSectorBlock"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.88, 0.96, 0.94)
+theme_override_colors/font_shadow_color = Color(0.02, 0.03, 0.07, 0.95)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.07, 0.85)
+theme_override_constants/shadow_offset_y = 1
+theme_override_constants/outline_size = 2
+theme_override_fonts/font = SubResource("FontVariation_sub")
+theme_override_font_sizes/font_size = 13
+text = "SANCTUARY REACH  ·  SPIRE IX"
+horizontal_alignment = 1
+
+[node name="RightTelemetryBlock" type="PanelContainer" parent="HUDLayer/HUDRoot/MainLayout/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 10
+size_flags_vertical = 4
+theme_override_styles/panel = SubResource("StyleBoxFlat_hud_pill")
+
+[node name="RightVBox" type="VBoxContainer" parent="HUDLayer/HUDRoot/MainLayout/TopBar/RightTelemetryBlock"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="TelemetryTop" type="Label" parent="HUDLayer/HUDRoot/MainLayout/TopBar/RightTelemetryBlock/RightVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.94, 0.89, 0.94)
+theme_override_fonts/font = SubResource("FontVariation_sub")
+theme_override_font_sizes/font_size = 13
+text = "VOID CALM  ·  ORBIT 412 KM"
+horizontal_alignment = 2
+
+[node name="TelemetryBot" type="Label" parent="HUDLayer/HUDRoot/MainLayout/TopBar/RightTelemetryBlock/RightVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.82, 1, 0.90)
+theme_override_fonts/font = SubResource("FontVariation_sub")
+theme_override_font_sizes/font_size = 12
+text = "RESONANCE STEADY  ·  -184°C"
+horizontal_alignment = 2
+
+[node name="Spacer" type="Control" parent="HUDLayer/HUDRoot/MainLayout"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="BottomBar" type="HBoxContainer" parent="HUDLayer/HUDRoot/MainLayout"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="BottomLeftNote" type="Label" parent="HUDLayer/HUDRoot/MainLayout/BottomBar"]
+layout_mode = 2
+size_flags_horizontal = 2
+size_flags_vertical = 8
+theme_override_colors/font_color = Color(0.80, 0.83, 0.92, 0.80)
+theme_override_colors/font_shadow_color = Color(0.02, 0.03, 0.06, 0.9)
+theme_override_constants/shadow_offset_y = 1
+theme_override_fonts/font = SubResource("FontVariation_sub")
+theme_override_font_sizes/font_size = 12
+text = "VISUAL DIRECTION SHOWCASE  ·  FLAT 2D PARALLAX"
+
+[node name="CommandBar" type="HBoxContainer" parent="HUDLayer/HUDRoot/MainLayout/BottomBar"]
+layout_mode = 2
+size_flags_horizontal = 10
+theme_override_constants/separation = 10
+
+[node name="CmdDrift" type="Control" parent="HUDLayer/HUDRoot/MainLayout/BottomBar/CommandBar"]
+custom_minimum_size = Vector2(62, 62)
+layout_mode = 2
+
+[node name="Frame" type="TextureRect" parent="HUDLayer/HUDRoot/MainLayout/BottomBar/CommandBar/CmdDrift"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("39_cmd")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Lbl" type="Label" parent="HUDLayer/HUDRoot/MainLayout/BottomBar/CommandBar/CmdDrift"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.95, 0.94, 0.89, 0.92)
+theme_override_fonts/font = SubResource("FontVariation_sub")
+theme_override_font_sizes/font_size = 12
+text = "DRIFT"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="CmdScan" type="Control" parent="HUDLayer/HUDRoot/MainLayout/BottomBar/CommandBar"]
+custom_minimum_size = Vector2(62, 62)
+layout_mode = 2
+
+[node name="Frame" type="TextureRect" parent="HUDLayer/HUDRoot/MainLayout/BottomBar/CommandBar/CmdScan"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("39_cmd")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Lbl" type="Label" parent="HUDLayer/HUDRoot/MainLayout/BottomBar/CommandBar/CmdScan"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.62, 0.82, 1, 0.94)
+theme_override_fonts/font = SubResource("FontVariation_sub")
+theme_override_font_sizes/font_size = 12
+text = "SCAN"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="CmdWard" type="Control" parent="HUDLayer/HUDRoot/MainLayout/BottomBar/CommandBar"]
+custom_minimum_size = Vector2(62, 62)
+layout_mode = 2
+
+[node name="Frame" type="TextureRect" parent="HUDLayer/HUDRoot/MainLayout/BottomBar/CommandBar/CmdWard"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("39_cmd")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Lbl" type="Label" parent="HUDLayer/HUDRoot/MainLayout/BottomBar/CommandBar/CmdWard"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.95, 0.94, 0.89, 0.90)
+theme_override_fonts/font = SubResource("FontVariation_sub")
+theme_override_font_sizes/font_size = 12
+text = "WARD"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="CmdDock" type="Control" parent="HUDLayer/HUDRoot/MainLayout/BottomBar/CommandBar"]
+custom_minimum_size = Vector2(62, 62)
+layout_mode = 2
+
+[node name="Frame" type="TextureRect" parent="HUDLayer/HUDRoot/MainLayout/BottomBar/CommandBar/CmdDock"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("39_cmd")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Lbl" type="Label" parent="HUDLayer/HUDRoot/MainLayout/BottomBar/CommandBar/CmdDock"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.95, 0.94, 0.89, 0.90)
+theme_override_fonts/font = SubResource("FontVariation_sub")
+theme_override_font_sizes/font_size = 12
+text = "DOCK"
+horizontal_alignment = 1
+vertical_alignment = 1

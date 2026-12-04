@@ -1,0 +1,22 @@
+# Godot 4+ local cache & editor state
+.godot/
+*.translation
+
+# Android & export artifacts (never commit local keystore paths or binaries)
+export_presets.cfg
+*.apk
+*.aab
+*.keystore
+*.jks
+*.idsig
+build/
+
+# Logs & temporary QA images
+*.log
+tools/__pycache__/
+tools/qa_*.png
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.tmp

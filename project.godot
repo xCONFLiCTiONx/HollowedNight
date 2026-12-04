@@ -1,0 +1,38 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="HollowedNight"
+config/description="HollowedNight — Atmospheric 2D Dark Gothic Sci-Fi Visual Showcase"
+run/main_scene="res://scenes/showcase/VisualShowcase.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+boot_splash/bg_color=Color(0.0196078, 0.027451, 0.054902, 1)
+boot_splash/image="res://assets/icons/hollowednight_icon.png"
+config/icon="res://assets/icons/hollowednight_icon.png"
+
+[display]
+
+window/size/viewport_width=1664
+window/size/viewport_height=768
+window/size/window_width_override=1664
+window/size/window_height_override=768
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.0196078, 0.027451, 0.054902, 1)
+2d/snap/snap_2d_transforms_to_pixel=false
+2d/snap/snap_2d_vertices_to_pixel=false
