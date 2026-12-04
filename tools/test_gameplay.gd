@@ -1,53 +1,65 @@
 extends SceneTree
 
-## Headless automated gameplay & economy test suite for HollowedNight.
+## Headless automated gameplay, offline barge, refining, RPG speech & save/load tests.
 
 func _initialize() -> void:
 	var gs: Node = root.get_node_or_null("GameState")
 	assert(gs != null, "GameState autoload must be registered")
 
-	# 1. Verify all 5 sectors & warp topology
-	assert(GameData.SECTOR_ORDER.size() == 5, "Expected 5 sectors")
+	# 1. Verify all 10 sectors & warp topology
+	assert(GameData.SECTOR_ORDER.size() == 10, "Expected 10 sectors")
 	for sid in GameData.SECTOR_ORDER:
 		assert(GameData.SECTORS.has(sid), "Missing sector: " + sid)
 		var links: Array = GameData.SECTORS[sid]["links"]
 		assert(links.size() >= 1, "Sector must have at least 1 warp link: " + sid)
+		assert(GameData.NPCS.has(str(GameData.SECTORS[sid]["npc_id"])), "Missing NPC for " + sid)
 
-	# 2. Fresh campaign & save/load round-trip
+	# 2. Fresh campaign & starter mining ship
 	gs.reset_new_game(true)
-	assert(gs.lumens == 160, "Starting lumens should be 160")
-	assert(gs.get_weapon_barrels() == 2, "Tier 1 weapon should have 2 barrels")
-	assert(gs.get_cargo_capacity() == 12, "Tier 1 cargo capacity should be 12")
+	assert(gs.lumens == 240, "Starting lumens should be 240")
+	assert(gs.active_ship_id == "nocturne_skiff", "Starter ship should be nocturne_skiff")
+	assert(gs.attribute_points == 2, "Should start with 2 Fallout-style attribute points")
 
-	# 3. Mining, Cargo capacity & Market trade
-	var added: int = gs.add_cargo("pale_quartz", 4)
-	assert(added == 4, "Should add 4 pale_quartz")
-	assert(gs.get_cargo_used() == 4, "Cargo used should be 4")
-	var earned: int = gs.sell_commodity("pale_quartz", -1)
-	assert(earned == 4 * 36, "4 pale_quartz in Sanctuary Reach should sell for 144 LM")
-	assert(gs.lumens == 304, "Lumens after sale should be 304")
+	# 3. Mining, Cargo hold, Hangar deposit & Refining
+	var added: int = gs.add_cargo_item("aether_ore", 10)
+	assert(added == 10, "Should mine 10 aether_ore")
+	assert(gs.deposit_cargo_to_hangar() == 10, "Should deposit 10 ore into hangar")
+	var refined: Dictionary = gs.refine_ore_in_hangar("aether_ore")
+	assert(int(refined.get("ferrite", 0)) > 0, "Refining aether_ore should yield Ferrite")
 
-	# 4. Upgrade purchase & stat scaling
-	assert(gs.buy_upgrade("weapon") == true, "Should afford Tier 2 Lance Array (120 LM)")
-	assert(gs.get_tier("weapon") == 2, "Weapon tier should now be 2")
-	assert(gs.get_weapon_damage() == 22.0, "Tier 2 weapon damage should be 22.0")
-	assert(gs.lumens == 184, "Remaining lumens should be 184")
+	# 4. Offline Mining Barge realistic pacing check (5 minutes should NOT yield much!)
+	gs.add_lumens(500)
+	assert(gs.deploy_mining_barge("sanctuary_reach", "aether_ore", Vector2(200, 100)) == true, "Should deploy Tier 1 barge")
+	assert(gs.deployed_barges.size() == 1, "Should have 1 deployed barge")
+	var now_ms := int(Time.get_unix_time_from_system() * 1000.0)
+	# Simulate 5 minutes offline (300 seconds)
+	gs.deployed_barges[0]["last_tick_ms"] = now_ms - 300 * 1000
+	gs.process_offline_progress(false)
+	var after_5_min: float = float(gs.deployed_barges[0]["stored_units"])
+	assert(after_5_min >= 0.5 and after_5_min <= 4.0, "5 min offline should yield realistic small amount (~1.16 units), got: " + str(after_5_min))
 
-	# 5. Contract progression & payout
-	gs.record_kill("sanctuary_reach", false)
-	gs.record_kill("sanctuary_reach", false)
-	gs.record_kill("sanctuary_reach", false)
-	gs.record_kill("sanctuary_reach", false)
-	assert(gs.claim_contract("clear_rim") == true, "Purge the Outer Rim should complete and claim")
-	assert(gs.lumens == 184 + 140, "Lumens should include 140 LM contract payout")
+	# Simulate 4 hours offline (14400 seconds)
+	gs.deployed_barges[0]["last_tick_ms"] = now_ms - 14400 * 1000
+	gs.process_offline_progress(false)
+	var after_4_hr: int = int(floor(float(gs.deployed_barges[0]["stored_units"])))
+	assert(after_4_hr >= 40 and after_4_hr <= 80, "4 hours offline should yield ~56 units, got: " + str(after_4_hr))
+
+	# 5. Fallout-style Attribute Training & 100% Speech Check
+	assert(gs.spend_attribute_point("charisma") == true, "Should raise Charisma to 3")
+	assert(gs.get_attr("charisma") == 3, "Charisma should be 3")
+	assert(gs.get_speech_chance("charisma", 3) == 100, "Charisma 3 vs DC 3 should be 100%")
+	var rumor_res: Dictionary = gs.attempt_npc_rumor("archivist_vaelen")
+	assert(bool(rumor_res["ok"]) == true, "Archivist Vaelen rumor check should succeed at Charisma 3")
+	assert(gs.rumor_stashes.size() == 1, "Rumor success should chart 1 secret stash")
 
 	# 6. Save/Load persistence check
 	gs.warp_to_sector("umbral_basin")
-	gs.save_game()
+	gs.save_game(false)
 	assert(gs.load_game() == true, "Save file should reload cleanly")
 	assert(gs.current_sector_id == "umbral_basin", "Reloaded sector should be umbral_basin")
+	assert(gs.deployed_barges.size() == 1, "Reloaded barges should persist")
 
 	# Reset back to clean starter campaign for first launch
 	gs.reset_new_game(true)
-	print("ALL GAMEPLAY TESTS PASSED")
+	print("ALL HOLLOWEDNIGHT MINING & RPG TESTS PASSED")
 	quit(0)

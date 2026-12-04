@@ -57,4 +57,4 @@ keystore/release=""
 keystore/release_user=""
 keystore/release_password=""
 permissions/custom_permissions=PackedStringArray()
-permissions/internet=false
+permissions/internet=true

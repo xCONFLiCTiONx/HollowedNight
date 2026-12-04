@@ -15,8 +15,10 @@ var _sprite: Sprite2D
 func _ready() -> void:
 	if kind == "lumens":
 		_glow_color = Color(1.0, 0.92, 0.66, 1.0)
-	elif GameData.COMMODITIES.has(commodity_id):
-		_glow_color = GameData.COMMODITIES[commodity_id]["color"]
+	elif GameData.ORES.has(commodity_id):
+		_glow_color = GameData.ORES[commodity_id]["color"]
+	elif GameData.RELICS.has(commodity_id):
+		_glow_color = GameData.RELICS[commodity_id]["color"]
 
 	_sprite = Sprite2D.new()
 	_sprite.texture = load("res://assets/vfx/vfx_mote_spark.png") as Texture2D

@@ -1,31 +1,30 @@
 class_name GameController
 extends Node2D
 
-## Master runtime orchestrator for playable HollowedNight:
-## manages the 10-plane camera-tracked parallax backdrop, sector spawning,
-## combat & mining collisions, tractor pickups, target locking, warp jumps,
-## and CLI preview/capture modes.
+## Master runtime orchestrator for HollowedNight (Mining & Dark Gothic Space RPG):
+## - Zero enemies / pure mining, scanning, offline barge deployment & RPG roleplay
+## - Tap/click any asteroid, relic, barge, or Citadel in space to lock target
+## - Battery-efficient FPS throttling (Target FPS + Battery Saver in menus/background)
+## - Throttled HUD & radar sync (~10 Hz) + periodic real-time barge/skill ticks
 
-const SECTOR_BOUNDS := Rect2(-2400.0, -1300.0, 4800.0, 2600.0)
+const SECTOR_BOUNDS := Rect2(-2200.0, -1200.0, 4400.0, 2400.0)
 
 var _elapsed := 0.0
-var _shake_amp := 0.0
-var _respawn_timer := 0.0
+var _hud_sync_timer := 0.0
+var _offline_tick_timer := 0.0
+var _window_focused := true
 var _in_title := true
 var _capture_path := ""
 var _capture_frames := 0
-var _cli_demo_battle := false
 var _cli_open_dock := false
 var _cli_open_map := false
 var _cli_open_settings := false
 var _cli_hud_zoom := -1.0
 
 var _station: StationEntity = null
-var _enemies: Array[EnemyShip] = []
 var _resources: Array[ResourceNode] = []
-var _projectiles: Array[Projectile] = []
+var _barges: Array[MiningBargeEntity] = []
 var _pickups: Array[LootPickup] = []
-var _boss_ref: EnemyShip = null
 
 var _plane_bases := {
 	"Plane1_Nebula": Vector2(40, 40),
@@ -46,14 +45,12 @@ var _plane_factors := {
 @onready var _nebula_far: Sprite2D = $BackdropRoot/Plane1_Nebula/NebulaFar
 @onready var _nebula_mid: Sprite2D = $BackdropRoot/Plane1_Nebula/NebulaMid
 @onready var _great_moon: Sprite2D = $BackdropRoot/Plane2_GreatMoon/GreatPaleMoon
-@onready var _sec_moon: Sprite2D = $BackdropRoot/Plane3_OrbitalRing/SecondaryMoon
 @onready var _vignette: Sprite2D = $ScreenAtmosphere/ScreenVignette
 
 @onready var _world_station_layer: Node2D = $GameplayWorld/StationLayer
 @onready var _world_resource_layer: Node2D = $GameplayWorld/ResourceLayer
 @onready var _world_pickup_layer: Node2D = $GameplayWorld/PickupLayer
-@onready var _world_enemy_layer: Node2D = $GameplayWorld/EnemyLayer
-@onready var _world_proj_layer: Node2D = $GameplayWorld/ProjectileLayer
+@onready var _world_barge_layer: Node2D = $GameplayWorld/EnemyLayer
 @onready var _player: PlayerShip = $GameplayWorld/PlayerShip
 @onready var _vfx: VfxManager = $GameplayWorld/VfxManager
 @onready var _sfx: SoundFx = $SoundFx
@@ -70,18 +67,14 @@ func _ready() -> void:
 	_wire_signals()
 	_fit_backdrop_to_viewport()
 	get_viewport().size_changed.connect(_fit_backdrop_to_viewport)
+	_apply_power_profile()
 
 	load_sector(GameState.current_sector_id)
 
 	if _cli_hud_zoom > 0.0 and _hud:
 		_hud.apply_hud_zoom(_cli_hud_zoom, false)
 
-	if _cli_demo_battle:
-		_in_title = false
-		if _title_overlay:
-			_title_overlay.visible = false
-		_setup_demo_battle_frame()
-	elif _cli_open_dock:
+	if _cli_open_dock:
 		_in_title = false
 		if _title_overlay:
 			_title_overlay.visible = false
@@ -104,6 +97,27 @@ func _ready() -> void:
 			_hud.set_hud_visible(false, false, false)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_window_focused = false
+		_apply_power_profile()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		_window_focused = true
+		GameState.process_offline_progress(true)
+		_apply_power_profile()
+
+
+func _apply_power_profile() -> void:
+	var target := SettingsStore.load_target_fps()
+	var saver := SettingsStore.load_battery_saver()
+	if not _window_focused:
+		Engine.max_fps = 15 if saver else 30
+	elif _is_modal_open() and saver:
+		Engine.max_fps = 24
+	else:
+		Engine.max_fps = target
+
+
 func _parse_cli_args() -> void:
 	for arg in OS.get_cmdline_args() + OS.get_cmdline_user_args():
 		if arg == "--showcase":
@@ -114,8 +128,6 @@ func _parse_cli_args() -> void:
 			return
 		elif arg.begins_with("--capture-screenshot="):
 			_capture_path = arg.trim_prefix("--capture-screenshot=")
-		elif arg == "--demo-battle":
-			_cli_demo_battle = true
 		elif arg == "--open-dock":
 			_cli_open_dock = true
 		elif arg == "--open-map":
@@ -128,19 +140,18 @@ func _parse_cli_args() -> void:
 
 func _wire_signals() -> void:
 	if _player:
-		_player.fired_projectile.connect(_on_player_fired)
-		_player.ward_triggered.connect(_on_player_ward)
+		_player.mined_cycle.connect(_on_player_mined_cycle)
 		_player.scan_triggered.connect(_on_player_scan)
-		_player.player_damaged.connect(_on_player_damaged)
-		_player.player_destroyed.connect(_on_player_destroyed)
 
 	if _hud:
-		_hud.drift_pressed.connect(func(): if _player and _player.trigger_drift(): _sfx.play("lance_fire", -6.0, 0.72))
-		_hud.ward_pressed.connect(func(): if _player: _player.trigger_ward())
+		_hud.mine_pressed.connect(_on_mine_pressed)
+		_hud.orbit_pressed.connect(_on_orbit_pressed)
+		_hud.barge_pressed.connect(_on_deploy_barge_pressed)
 		_hud.scan_pressed.connect(func(): if _player: _player.trigger_scan())
 		_hud.dock_pressed.connect(_try_dock)
 		_hud.map_pressed.connect(open_map_modal)
 		_hud.title_requested.connect(return_to_title)
+		_hud.power_settings_changed.connect(_apply_power_profile)
 
 	if _station_modal:
 		_station_modal.closed.connect(_on_modal_closed)
@@ -153,12 +164,23 @@ func _wire_signals() -> void:
 		_star_map_modal.warp_selected.connect(_warp_to_sector)
 		_star_map_modal.closed.connect(_on_modal_closed)
 
+	GameState.barges_changed.connect(_rebuild_sector_barges)
+	GameState.rumor_stashes_changed.connect(_spawn_sector_rumor_stashes)
+	if GameState.cloud_sync:
+		GameState.cloud_sync.remote_state_applied.connect(func(_rev: int):
+			load_sector(GameState.current_sector_id)
+		)
+
 	if _title_overlay:
 		_title_overlay.continue_pressed.connect(func():
 			_in_title = false
 			_title_overlay.visible = false
 			if _hud:
 				_hud.set_hud_visible(SettingsStore.load_show_hud(), false, true)
+			_apply_power_profile()
+			if not GameState.last_offline_summary.is_empty():
+				GameState.notification_posted.emit("OFFLINE REPORT: " + GameState.last_offline_summary, Color(0.56, 0.86, 1.0, 1.0))
+				GameState.last_offline_summary = ""
 		)
 		_title_overlay.new_voyage_pressed.connect(func():
 			GameState.reset_new_game(true)
@@ -167,6 +189,7 @@ func _wire_signals() -> void:
 			if _hud:
 				_hud.set_hud_visible(SettingsStore.load_show_hud(), false, true)
 			load_sector(GameState.current_sector_id)
+			_apply_power_profile()
 		)
 		_title_overlay.settings_pressed.connect(func():
 			if _hud:
@@ -193,8 +216,7 @@ func load_sector(sector_id: String) -> void:
 		sector_id = "sanctuary_reach"
 	var sec: Dictionary = GameData.SECTORS[sector_id]
 
-	# Clear existing sector entities
-	for arr in [_enemies, _resources, _projectiles, _pickups]:
+	for arr in [_resources, _barges, _pickups]:
 		for node in arr:
 			if is_instance_valid(node):
 				node.queue_free()
@@ -202,9 +224,7 @@ func load_sector(sector_id: String) -> void:
 	if is_instance_valid(_station):
 		_station.queue_free()
 		_station = null
-	_boss_ref = null
 
-	# Apply sector palette to backdrop layers
 	if _void_sky:
 		_void_sky.modulate = sec["sky_tint"]
 	if _nebula_far:
@@ -213,92 +233,99 @@ func load_sector(sector_id: String) -> void:
 		var ms := float(sec["moon_scale"])
 		_great_moon.scale = Vector2(ms, ms)
 
-	# Spawn station if sector has one
+	# Spawn Sector Citadel / Keepstar
 	if bool(sec["has_station"]):
 		_station = StationEntity.new()
-		_station.setup(Vector2(340.0, -40.0), str(sec["station_name"]))
+		_station.setup(Vector2(360.0, -40.0), str(sec["station_name"]))
 		_world_station_layer.add_child(_station)
 
-	# Spawn player at calm orbital entry point
-	var start_pos := Vector2(-240.0, 20.0) if bool(sec["has_station"]) else Vector2(-900.0, 80.0)
+	var start_pos := Vector2(-240.0, 20.0)
 	_player.reset_at(start_pos)
 	_camera.position = start_pos
 	_sync_backdrop_parallax()
 
-	# Spawn mineable asteroids & hidden Void Relics
+	# Spawn Mineable Asteroid Belts & Scannable Void Relics (ZERO Enemies!)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = sector_id.hash() + 1337
-	var threat := int(sec["threat"])
+	rng.seed = sector_id.hash() + 2026
+	var ores: Array = sec["ores"]
+	var richness := 1.0 + maxf(0.0, 1.0 - float(sec["security"])) * 0.4
 
 	for i in range(int(sec["asteroid_count"])):
 		var rnode := ResourceNode.new()
-		var pos := _pick_clear_pos(rng, start_pos, 460.0)
-		rnode.setup(pos, false, (i % 5) + 1, threat)
-		rnode.fractured.connect(_on_resource_fractured)
+		var pos := _pick_clear_pos(rng, start_pos, 320.0)
+		var oid := str(ores[i % ores.size()])
+		rnode.setup_asteroid(pos, oid, (i % 5) + 1, richness)
+		rnode.depleted.connect(_on_asteroid_depleted)
 		_world_resource_layer.add_child(rnode)
 		_resources.append(rnode)
 
 	for i in range(int(sec["relic_count"])):
 		var relic := ResourceNode.new()
-		var rpos := _pick_clear_pos(rng, start_pos, 650.0)
-		relic.setup(rpos, true, 4, threat)
-		relic.fractured.connect(_on_resource_fractured)
+		var rpos := _pick_clear_pos(rng, start_pos, 580.0)
+		relic.setup_relic(rpos)
+		relic.relic_decoded.connect(_on_relic_decoded)
 		_world_resource_layer.add_child(relic)
 		_resources.append(relic)
 
-	# Spawn sector hostiles
-	var pool: Array = sec["enemy_pool"]
-	for i in range(int(sec["enemy_count"])):
-		var kind: String = str(pool[i % pool.size()])
-		var epos := _pick_clear_pos(rng, start_pos, 720.0)
-		_spawn_enemy(kind, epos, threat)
-
-	# Spawn Boss if present
-	var boss_id := str(sec["boss_id"])
-	if not boss_id.is_empty():
-		_boss_ref = _spawn_enemy(boss_id, Vector2(680.0, -60.0), threat)
+	_spawn_sector_rumor_stashes()
+	_rebuild_sector_barges()
 
 	if _hud:
 		_hud.set_sector_info(sec)
-	_select_nearest_target()
+	_select_nearest_asteroid()
+
+
+func _spawn_sector_rumor_stashes() -> void:
+	for rs in GameState.rumor_stashes:
+		if str(rs.get("sector_id", "")) != GameState.current_sector_id or bool(rs.get("claimed", false)):
+			continue
+		var sid := str(rs.get("id", ""))
+		var exists := false
+		for r in _resources:
+			if is_instance_valid(r) and r.stash_id == sid:
+				exists = true
+				break
+		if not exists:
+			var stash := ResourceNode.new()
+			stash.setup_relic(Vector2(float(rs["pos_x"]), float(rs["pos_y"])), sid, str(rs["landmark"]))
+			stash.relic_decoded.connect(_on_relic_decoded)
+			_world_resource_layer.add_child(stash)
+			_resources.append(stash)
+
+
+func _rebuild_sector_barges() -> void:
+	for b in _barges:
+		if is_instance_valid(b):
+			b.queue_free()
+	_barges.clear()
+
+	for bdict in GameState.deployed_barges:
+		if str(bdict.get("sector_id", "")) != GameState.current_sector_id:
+			continue
+		var bpos := Vector2(float(bdict.get("pos_x", 0.0)), float(bdict.get("pos_y", 0.0)))
+		var nearest_rock := bpos + Vector2(120.0, 0.0)
+		var best_d := 99999.0
+		for r in _resources:
+			if is_instance_valid(r) and r.node_type == "asteroid":
+				var d := bpos.distance_to(r.position)
+				if d < best_d:
+					best_d = d
+					nearest_rock = r.position
+		var ent := MiningBargeEntity.new()
+		ent.setup(bdict, nearest_rock)
+		_world_barge_layer.add_child(ent)
+		_barges.append(ent)
 
 
 func _pick_clear_pos(rng: RandomNumberGenerator, avoid: Vector2, min_dist: float) -> Vector2:
-	for _try in range(16):
+	for _try in range(20):
 		var p := Vector2(
-			rng.randf_range(SECTOR_BOUNDS.position.x + 280.0, SECTOR_BOUNDS.end.x - 280.0),
-			rng.randf_range(SECTOR_BOUNDS.position.y + 240.0, SECTOR_BOUNDS.end.y - 240.0)
+			rng.randf_range(SECTOR_BOUNDS.position.x + 320.0, SECTOR_BOUNDS.end.x - 320.0),
+			rng.randf_range(SECTOR_BOUNDS.position.y + 260.0, SECTOR_BOUNDS.end.y - 260.0)
 		)
-		if p.distance_to(avoid) >= min_dist:
+		if p.distance_to(avoid) >= min_dist and (not is_instance_valid(_station) or p.distance_to(_station.position) >= 340.0):
 			return p
-	return avoid + Vector2(min_dist, 0.0)
-
-
-func _spawn_enemy(kind: String, pos: Vector2, threat: int) -> EnemyShip:
-	var e := EnemyShip.new()
-	e.setup(kind, pos, threat)
-	e.fired_projectile.connect(_on_enemy_fired)
-	e.destroyed.connect(_on_enemy_destroyed)
-	e.summon_requested.connect(func(spos: Vector2, skind: String):
-		_spawn_enemy(skind, spos, threat)
-		_vfx.spawn_ring(spos, 18.0, 95.0, 0.45, Color(0.95, 0.46, 0.62, 0.9), 2.5)
-	)
-	_world_enemy_layer.add_child(e)
-	_enemies.append(e)
-	return e
-
-
-func _setup_demo_battle_frame() -> void:
-	_player.reset_at(Vector2(-210.0, 15.0))
-	_camera.position = Vector2(20.0, -10.0)
-	_sync_backdrop_parallax()
-	# Place one active enemy & asteroid right inside frame for cinematic combat preview
-	var demo_raider := _spawn_enemy("corsair", Vector2(180.0, -70.0), 1)
-	demo_raider.hp = demo_raider.max_hp * 0.62
-	_player.locked_target = demo_raider
-	_spawn_projectile(_player.position + Vector2(56, -8), Vector2(960, -180), 18.0, true, Color(0.56, 0.80, 1.0, 1.0))
-	_spawn_projectile(_player.position + Vector2(56, 8), Vector2(960, -180), 18.0, true, Color(0.56, 0.80, 1.0, 1.0))
-	_vfx.spawn_ring(demo_raider.position, 24.0, 86.0, 0.55, Color(0.56, 0.78, 1.0, 0.82), 2.4)
+	return avoid + Vector2(min_dist, 80.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -313,11 +340,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif _hud:
 				_hud.toggle_settings()
 		elif not _is_modal_open():
-			if event.keycode == KEY_SHIFT and _player:
-				if _player.trigger_drift():
-					_sfx.play("lance_fire", -6.0, 0.72)
-			elif event.keycode == KEY_Q and _player:
-				_player.trigger_ward()
+			if event.keycode == KEY_O or event.keycode == KEY_SHIFT:
+				_on_orbit_pressed()
+			elif event.keycode == KEY_SPACE:
+				_on_mine_pressed()
+			elif event.keycode == KEY_B:
+				_on_deploy_barge_pressed()
 			elif event.keycode == KEY_E and _player:
 				_player.trigger_scan()
 			elif event.keycode == KEY_F:
@@ -327,7 +355,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif event.keycode == KEY_H and _hud:
 				_hud.toggle_hud_visibility()
 
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and not _is_modal_open():
+	elif event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT) and not _is_modal_open():
 		var world_click := get_global_mouse_position()
 		_lock_target_near(world_click)
 
@@ -343,35 +371,27 @@ func _process(delta: float) -> void:
 	_elapsed += delta
 	var modal_blocking := _is_modal_open()
 
-	if _respawn_timer > 0.0:
-		_respawn_timer -= delta
-		if _respawn_timer <= 0.0:
-			_recover_at_sanctuary()
+	# Real-time background tick for offline barges, moon extractors & skill training
+	_offline_tick_timer += delta
+	if _offline_tick_timer >= 5.0:
+		_offline_tick_timer = 0.0
+		GameState.process_offline_progress(false)
 
-	# Step player & camera
 	if _player:
 		_player.step_flight(delta, modal_blocking, SECTOR_BOUNDS)
-		var lead := _player.velocity * 0.22
+		var lead := _player.velocity * 0.20
 		if _in_title:
-			var drift := Vector2(sin(_elapsed * 0.22) * 48.0, cos(_elapsed * 0.17) * 18.0)
+			var drift := Vector2(sin(_elapsed * 0.22) * 44.0, cos(_elapsed * 0.17) * 16.0)
 			_camera.position = _player.position + Vector2(210.0, -18.0) + drift
 		else:
-			_camera.position = _camera.position.lerp(_player.position + lead, delta * 5.8)
-
-	if _shake_amp > 0.2:
-		_camera.offset = Vector2(randf_range(-_shake_amp, _shake_amp), randf_range(-_shake_amp, _shake_amp))
-		_shake_amp = lerpf(_shake_amp, 0.0, delta * 9.0)
-	else:
-		_camera.offset = Vector2.ZERO
+			_camera.position = _camera.position.lerp(_player.position + lead, delta * 5.5)
 
 	_sync_backdrop_parallax()
 
-	# Step AI, Projectiles, Tractor Pickups when active
 	if not modal_blocking:
-		_step_enemies(delta)
-		_step_projectiles(delta)
 		_step_pickups(delta)
-		_update_target_lock()
+		if not is_instance_valid(_player.locked_target):
+			_select_nearest_asteroid()
 
 	if is_instance_valid(_station) and _player:
 		var near := _player.position.distance_to(_station.position) <= _station.dock_radius
@@ -381,8 +401,11 @@ func _process(delta: float) -> void:
 	elif _hud:
 		_hud.set_dock_ready(false)
 
-	if _hud and _player:
-		_hud.sync_live_state(_player, _station, _enemies, _resources, _boss_ref)
+	# Throttle HUD & radar redraws to ~10 Hz for battery efficiency
+	_hud_sync_timer += delta
+	if _hud and _player and _hud_sync_timer >= 0.10:
+		_hud_sync_timer = 0.0
+		_hud.sync_live_state(_player, _station, _barges, _resources)
 
 	if not _capture_path.is_empty():
 		_capture_frames += 1
@@ -400,50 +423,7 @@ func _sync_backdrop_parallax() -> void:
 		if pnode:
 			pnode.position = _plane_bases[pname] - _camera.position * float(_plane_factors[pname])
 	if _nebula_mid:
-		_nebula_mid.position.x = 240.0 + sin(_elapsed * 0.08) * 38.0
-
-
-func _step_enemies(delta: float) -> void:
-	var alive_list: Array[EnemyShip] = []
-	for e in _enemies:
-		if is_instance_valid(e):
-			e.step_ai(delta, _player.position, _player._alive)
-			alive_list.append(e)
-	_enemies = alive_list
-
-
-func _step_projectiles(delta: float) -> void:
-	var alive_proj: Array[Projectile] = []
-	for p in _projectiles:
-		if not is_instance_valid(p):
-			continue
-		var hit := false
-		if p.is_player:
-			for e in _enemies:
-				if is_instance_valid(e) and p.position.distance_to(e.position) <= e.hit_radius + p.hit_radius:
-					var res := e.apply_damage(p.damage)
-					_vfx.spawn_burst(p.position, Color(0.75, 0.90, 1.0, 1.0) if not res["shield"] else Color(0.92, 0.56, 0.86, 1.0), 6, 140.0, 0.7)
-					_sfx.play("shield_hit" if res["shield"] else "hull_hit", -8.0, randf_range(0.92, 1.12))
-					hit = true
-					break
-			if not hit:
-				for r in _resources:
-					if is_instance_valid(r) and r.node_type == "asteroid" and p.position.distance_to(r.position) <= r.hit_radius + p.hit_radius:
-						r.apply_damage(p.damage)
-						_vfx.spawn_burst(p.position, Color(0.86, 0.90, 1.0, 1.0), 5, 110.0, 0.6)
-						hit = true
-						break
-		else:
-			if _player._alive and p.position.distance_to(_player.position) <= _player.hit_radius + p.hit_radius:
-				_player.apply_damage(p.damage)
-				_vfx.spawn_burst(p.position, Color(0.98, 0.52, 0.64, 1.0), 7, 150.0, 0.75)
-				hit = true
-
-		if hit:
-			p.queue_free()
-		else:
-			alive_proj.append(p)
-	_projectiles = alive_proj
+		_nebula_mid.position.x = 240.0 + sin(_elapsed * 0.08) * 34.0
 
 
 func _step_pickups(delta: float) -> void:
@@ -453,41 +433,34 @@ func _step_pickups(delta: float) -> void:
 		if not is_instance_valid(pk):
 			continue
 		var d := pk.position.distance_to(_player.position)
-		if d <= 34.0 and _player._alive:
+		if d <= 36.0:
 			if pk.kind == "lumens":
 				GameState.add_lumens(pk.amount)
 				_vfx.spawn_floating_text(pk.position, "+%d LM" % pk.amount, Color(1.0, 0.92, 0.66, 1.0), 14)
 			else:
-				var added := GameState.add_cargo(pk.commodity_id, pk.amount)
+				var added := GameState.add_cargo_item(pk.commodity_id, pk.amount)
 				if added > 0:
-					var cname := str(GameData.COMMODITIES[pk.commodity_id]["name"]).to_upper()
-					_vfx.spawn_floating_text(pk.position, "+%d %s" % [added, cname], GameData.COMMODITIES[pk.commodity_id]["color"], 14)
+					var cname := str(GameData.ORES.get(pk.commodity_id, GameData.RELICS.get(pk.commodity_id, {})).get("name", pk.commodity_id)).to_upper()
+					_vfx.spawn_floating_text(pk.position, "+%d %s" % [added, cname], Color(0.56, 0.84, 1.0, 1.0), 14)
 			_sfx.play("pickup_chime", -6.0, randf_range(0.95, 1.12))
 			pk.queue_free()
 		else:
-			if d <= mag_rad and _player._alive:
-				var pull := (_player.position - pk.position).normalized() * (460.0 + (mag_rad - d) * 1.2)
-				pk.velocity = pk.velocity.lerp(pull, delta * 8.0)
+			if d <= mag_rad:
+				var pull := (_player.position - pk.position).normalized() * (440.0 + (mag_rad - d) * 1.1)
+				pk.velocity = pk.velocity.lerp(pull, delta * 7.5)
 			alive_picks.append(pk)
 	_pickups = alive_picks
 
 
-func _update_target_lock() -> void:
-	if is_instance_valid(_player.locked_target):
-		if _player.position.distance_to(_player.locked_target.position) <= 1350.0:
-			return
-	_select_nearest_target()
-
-
-func _select_nearest_target() -> void:
+func _select_nearest_asteroid() -> void:
 	var best: Node2D = null
-	var best_d := 1250.0
-	for e in _enemies:
-		if is_instance_valid(e):
-			var d := _player.position.distance_to(e.position)
+	var best_d := 1400.0
+	for r in _resources:
+		if is_instance_valid(r) and r.node_type == "asteroid":
+			var d := _player.position.distance_to(r.position)
 			if d < best_d:
 				best_d = d
-				best = e
+				best = r
 	if best == null:
 		for r in _resources:
 			if is_instance_valid(r):
@@ -500,128 +473,132 @@ func _select_nearest_target() -> void:
 
 func _lock_target_near(world_pos: Vector2) -> void:
 	var best: Node2D = null
-	var best_d := 120.0
-	for e in _enemies:
-		if is_instance_valid(e) and e.position.distance_to(world_pos) < best_d:
-			best_d = e.position.distance_to(world_pos)
-			best = e
+	var best_d := 115.0
+	if is_instance_valid(_station) and _station.position.distance_to(world_pos) < 150.0:
+		_player.locked_target = _station
+		return
+	for b in _barges:
+		if is_instance_valid(b) and b.position.distance_to(world_pos) < best_d:
+			best_d = b.position.distance_to(world_pos)
+			best = b
 	for r in _resources:
 		if is_instance_valid(r) and r.position.distance_to(world_pos) < best_d:
 			best_d = r.position.distance_to(world_pos)
 			best = r
 	if best:
 		_player.locked_target = best
+		_sfx.play("pickup_chime", -12.0, 1.35)
 
 
-func _on_player_fired(origin: Vector2, vel: Vector2, dmg: float, col: Color) -> void:
-	_spawn_projectile(origin, vel, dmg, true, col)
-	_sfx.play("lance_fire", -10.0, randf_range(0.95, 1.08))
+func _on_orbit_pressed() -> void:
+	if not _player:
+		return
+	if not is_instance_valid(_player.locked_target):
+		_select_nearest_asteroid()
+	if _player.toggle_orbit():
+		_sfx.play("pickup_chime", -9.0, 1.15)
+		GameState.notification_posted.emit("ORBIT ENGAGED", Color(0.56, 0.84, 1.0, 1.0))
+	else:
+		GameState.notification_posted.emit("ORBIT DISENGAGED", Color(0.84, 0.86, 0.94, 0.9))
 
 
-func _on_enemy_fired(origin: Vector2, vel: Vector2, dmg: float, col: Color) -> void:
-	_spawn_projectile(origin, vel, dmg, false, col)
-	_sfx.play("enemy_fire", -12.0, randf_range(0.90, 1.06))
+func _on_mine_pressed() -> void:
+	if not _player:
+		return
+	if not is_instance_valid(_player.locked_target) or not (_player.locked_target is ResourceNode) or (_player.locked_target as ResourceNode).node_type != "asteroid":
+		_select_nearest_asteroid()
+	if is_instance_valid(_player.locked_target) and _player.locked_target is ResourceNode and (_player.locked_target as ResourceNode).node_type == "asteroid":
+		var on := _player.toggle_mining()
+		if on:
+			if _player.position.distance_to(_player.locked_target.position) > GameState.get_mining_range():
+				_player.orbit_active = true
+				GameState.notification_posted.emit("APPROACHING & ORBITING VEIN TO MINE", Color(0.56, 0.84, 1.0, 1.0))
+			else:
+				GameState.notification_posted.emit("MINING LASERS ACTIVE", Color(0.56, 0.84, 1.0, 1.0))
+		else:
+			GameState.notification_posted.emit("MINING LASERS STANDBY", Color(0.84, 0.86, 0.94, 0.9))
 
 
-func _spawn_projectile(origin: Vector2, vel: Vector2, dmg: float, is_player: bool, col: Color) -> void:
-	var pr := Projectile.new()
-	pr.position = origin
-	pr.velocity = vel
-	pr.damage = dmg
-	pr.is_player = is_player
-	pr.bolt_color = col
-	pr.core_color = Color(0.97, 0.99, 1.0, 1.0) if is_player else Color(1.0, 0.88, 0.88, 1.0)
-	_world_proj_layer.add_child(pr)
-	_projectiles.append(pr)
+func _on_deploy_barge_pressed() -> void:
+	var target_rock: ResourceNode = null
+	if is_instance_valid(_player.locked_target) and _player.locked_target is ResourceNode and (_player.locked_target as ResourceNode).node_type == "asteroid":
+		target_rock = _player.locked_target as ResourceNode
+	else:
+		var best_d := 600.0
+		for r in _resources:
+			if is_instance_valid(r) and r.node_type == "asteroid":
+				var d := _player.position.distance_to(r.position)
+				if d < best_d:
+					best_d = d
+					target_rock = r
+	if target_rock == null:
+		GameState.notification_posted.emit("FLY NEAR AN ASTEROID VEIN TO ANCHOR A BARGE", Color(1.0, 0.78, 0.56, 1.0))
+		return
+	var anchor_pos := target_rock.position + (_player.position - target_rock.position).normalized() * 115.0
+	if GameState.deploy_mining_barge(GameState.current_sector_id, target_rock.ore_id, anchor_pos):
+		_sfx.play("dock_chord", -6.0, 1.15)
+		_vfx.spawn_ring(anchor_pos, 18.0, 110.0, 0.55, Color(1.0, 0.86, 0.52, 0.9), 2.8)
 
 
-func _on_player_ward(pos: Vector2) -> void:
-	_sfx.play("ward_pulse", -4.0)
-	_vfx.spawn_ring(pos, 20.0, 235.0, 0.48, Color(0.56, 0.82, 1.0, 0.92), 3.4)
-	_vfx.spawn_floating_text(pos, "AEGIS WARD", Color(0.56, 0.82, 1.0, 1.0), 14)
-	for pr in _projectiles:
-		if is_instance_valid(pr) and not pr.is_player and pr.position.distance_to(pos) <= 235.0:
-			_vfx.spawn_burst(pr.position, Color(0.56, 0.82, 1.0, 0.85), 4, 90.0, 0.45)
-			pr.queue_free()
-	for e in _enemies:
-		if is_instance_valid(e) and e.position.distance_to(pos) <= 245.0:
-			var push := (e.position - pos).normalized() * 340.0
-			e.apply_knockback(push)
+func _on_player_mined_cycle(target: ResourceNode, yield_units: int, is_crit: bool) -> void:
+	if not is_instance_valid(target):
+		return
+	var extracted := target.extract_ore(yield_units)
+	if extracted <= 0:
+		return
+	var accepted := GameState.add_cargo_item(target.ore_id, extracted)
+	if accepted > 0:
+		var odef: Dictionary = GameData.ORES[target.ore_id]
+		var col: Color = Color(1.0, 0.90, 0.56, 1.0) if is_crit else odef["color"]
+		var tag := "CRIT +%d %s" if is_crit else "+%d %s"
+		_vfx.spawn_floating_text(target.position + Vector2(0, -18), tag % [accepted, str(odef["name"]).to_upper()], col, 14)
+		_vfx.spawn_burst(target.position, odef["color"], 6, 95.0, 0.55)
+		GameState.add_xp(accepted * 2)
+		_sfx.play("pickup_chime", -11.0, 1.05 if not is_crit else 1.25)
+
+
+func _on_asteroid_depleted(r: ResourceNode) -> void:
+	_vfx.spawn_ring(r.position, 14.0, 92.0, 0.45, Color(0.95, 0.94, 0.88, 0.8), 2.2)
+	GameState.notification_posted.emit("%s DEPLETED" % r.display_name, Color(0.84, 0.88, 0.96, 0.92))
+	if _player.locked_target == r:
+		_player.locked_target = null
+		_player.orbit_active = false
+		_select_nearest_asteroid()
 
 
 func _on_player_scan(pos: Vector2, radius: float) -> void:
 	_sfx.play("scan_pulse", -4.0)
 	_vfx.spawn_ring(pos, 24.0, radius, 0.72, Color(0.96, 0.95, 0.88, 0.88), 2.8)
+	var decoded_any := false
 	for r in _resources:
-		if is_instance_valid(r) and r.position.distance_to(pos) <= radius:
-			r.trigger_scan_resonance()
-	# Surge all pickups within scan radius toward player
-	for pk in _pickups:
-		if is_instance_valid(pk) and pk.position.distance_to(pos) <= radius:
-			pk.velocity = (_player.position - pk.position).normalized() * 520.0
+		if is_instance_valid(r) and r.node_type != "asteroid" and r.position.distance_to(pos) <= radius:
+			if r.trigger_scan_resonance():
+				decoded_any = true
+	var moons_found := GameState.survey_sector_moons(GameState.current_sector_id)
+	if moons_found > 0:
+		GameState.notification_posted.emit("SURVEYED %d MOON(S) · DEPLOY EXTRACTORS AT CITADEL" % moons_found, Color(0.56, 0.86, 1.0, 1.0))
+	elif not decoded_any:
+		GameState.notification_posted.emit("ASTROLABE SCAN COMPLETE", Color(0.86, 0.90, 0.98, 0.9))
 
 
-func _on_player_damaged(shield_hit: bool) -> void:
-	_shake_amp = 4.0 if shield_hit else 9.0
-	_sfx.play("shield_hit" if shield_hit else "hull_hit", -5.0)
-
-
-func _on_player_destroyed() -> void:
-	_shake_amp = 16.0
-	_sfx.play("explosion", -2.0)
-	_vfx.spawn_ring(_player.position, 18.0, 210.0, 0.65, Color(1.0, 0.56, 0.64, 0.95), 4.0)
-	_vfx.spawn_burst(_player.position, Color(1.0, 0.68, 0.56, 1.0), 22, 260.0, 1.4)
-	_vfx.spawn_floating_text(_player.position, "HULL BREACHED · SANCTUARY RECALL", Color(1.0, 0.64, 0.68, 1.0), 16)
-	_respawn_timer = 1.9
-
-
-func _recover_at_sanctuary() -> void:
-	GameState.hull = GameState.get_max_hull() * 0.55
-	GameState.aegis = GameState.get_max_aegis()
-	GameState.warp_to_sector("sanctuary_reach")
-	load_sector("sanctuary_reach")
-
-
-func _on_enemy_destroyed(e: EnemyShip) -> void:
-	_shake_amp = maxf(_shake_amp, 14.0 if e.is_boss else 6.5)
-	_sfx.play("explosion", -3.0 if e.is_boss else -6.0)
-	_vfx.spawn_ring(e.position, 14.0, 240.0 if e.is_boss else 110.0, 0.55, Color(1.0, 0.58, 0.68, 0.92), 3.4)
-	_vfx.spawn_burst(e.position, Color(1.0, 0.72, 0.64, 1.0), 26 if e.is_boss else 14, 240.0, 1.5 if e.is_boss else 1.0)
-	GameState.add_lumens(e.reward_lumens)
-	GameState.add_xp(e.reward_xp)
-	GameState.record_kill(GameState.current_sector_id, e.is_boss)
-	_vfx.spawn_floating_text(e.position, "+%d LM" % e.reward_lumens, Color(1.0, 0.92, 0.66, 1.0), 15)
-
-	var drop_count := 3 if e.is_boss else 1
-	for i in range(drop_count):
-		_spawn_pickup(e.position, "commodity", e.drop_commodity, 1)
-
-
-func _on_resource_fractured(r: ResourceNode, by_scan: bool) -> void:
-	_sfx.play("explosion" if not by_scan else "pickup_chime", -7.0, 1.25)
-	_vfx.spawn_ring(r.position, 12.0, 96.0, 0.42, Color(0.95, 0.94, 0.88, 0.85), 2.4)
-	_vfx.spawn_burst(r.position, Color(0.84, 0.90, 1.0, 1.0), 10, 150.0, 0.85)
-	if r.node_type == "relic":
-		GameState.record_relic_scan(GameState.current_sector_id)
-		GameState.add_lumens(45)
-		GameState.add_xp(40)
-		_vfx.spawn_floating_text(r.position, "RELIC DECODED +45 LM", Color(1.0, 0.92, 0.64, 1.0), 15)
-		_spawn_pickup(r.position, "commodity", "spire_fragment", 1)
+func _on_relic_decoded(r: ResourceNode) -> void:
+	_sfx.play("pickup_chime", -4.0, 1.2)
+	_vfx.spawn_ring(r.position, 16.0, 125.0, 0.52, Color(1.0, 0.90, 0.62, 0.92), 2.8)
+	_vfx.spawn_burst(r.position, Color(1.0, 0.90, 0.66, 1.0), 14, 155.0, 0.9)
+	if r.node_type == "rumor_stash" and not r.stash_id.is_empty():
+		var res := GameState.claim_rumor_stash(r.stash_id)
+		if not res.is_empty():
+			var rname := str(GameData.RELICS[res["relic"]]["name"]).to_upper()
+			_vfx.spawn_floating_text(r.position, "SECRET STASH +%d LM + %s" % [int(res["lumens"]), rname], Color(1.0, 0.90, 0.56, 1.0), 16)
+			GameState.notification_posted.emit("SECRET STASH CLAIMED! +%d LM & %s" % [int(res["lumens"]), rname], Color(1.0, 0.90, 0.56, 1.0))
 	else:
-		var qty := randi_range(1, 2)
-		for i in range(qty):
-			_spawn_pickup(r.position, "commodity", r.drop_commodity, 1)
-
-
-func _spawn_pickup(pos: Vector2, kind: String, commodity_id: String, amount: int) -> void:
-	var pk := LootPickup.new()
-	pk.kind = kind
-	pk.commodity_id = commodity_id
-	pk.amount = amount
-	pk.position = pos
-	pk.velocity = Vector2(randf_range(-90, 90), randf_range(-90, 90))
-	_world_pickup_layer.add_child(pk)
-	_pickups.append(pk)
+		GameState.record_relic_scan(GameState.current_sector_id)
+		var lm := int(round(120.0 * float(GameData.SECTORS[GameState.current_sector_id]["market_mult"])))
+		GameState.add_lumens(lm)
+		GameState.add_xp(75)
+		var relic_id: String = GameData.RELIC_ORDER[randi_range(0, 2)]
+		GameState.add_cargo_item(relic_id, 1)
+		_vfx.spawn_floating_text(r.position, "RELIC DECODED +%d LM" % lm, Color(1.0, 0.92, 0.64, 1.0), 15)
 
 
 func _try_dock() -> void:
@@ -633,13 +610,20 @@ func _try_dock() -> void:
 
 func open_dock_modal() -> void:
 	if _station_modal:
+		_player.orbit_active = false
+		_player.mining_engaged = false
+		var moved := GameState.deposit_cargo_to_hangar()
+		if moved > 0:
+			GameState.notification_posted.emit("STORED %d CARGO UNITS IN CITADEL HANGAR" % moved, Color(0.56, 0.84, 1.0, 1.0))
 		_sfx.play("dock_chord", -5.0)
-		_station_modal.open_modal(_station.station_name if is_instance_valid(_station) else "SANCTUARY SPIRE IX")
+		_station_modal.open_modal(_station.station_name if is_instance_valid(_station) else "SANCTUARY KEEPSTAR IX")
+		_apply_power_profile()
 
 
 func open_map_modal() -> void:
 	if _star_map_modal:
 		_star_map_modal.open_modal()
+		_apply_power_profile()
 
 
 func _warp_to_sector(target_sector_id: String) -> void:
@@ -650,12 +634,12 @@ func _warp_to_sector(target_sector_id: String) -> void:
 		_warp_flash.visible = true
 		_warp_flash.modulate.a = 0.0
 		var tw := create_tween()
-		tw.tween_property(_warp_flash, "modulate:a", 0.92, 0.22)
+		tw.tween_property(_warp_flash, "modulate:a", 0.88, 0.20)
 		tw.tween_callback(func():
 			GameState.warp_to_sector(target_sector_id)
 			load_sector(target_sector_id)
 		)
-		tw.tween_property(_warp_flash, "modulate:a", 0.0, 0.42)
+		tw.tween_property(_warp_flash, "modulate:a", 0.0, 0.36)
 		tw.tween_callback(func(): _warp_flash.visible = false)
 	else:
 		GameState.warp_to_sector(target_sector_id)
@@ -663,16 +647,18 @@ func _warp_to_sector(target_sector_id: String) -> void:
 
 
 func return_to_title() -> void:
-	GameState.save_game()
+	GameState.save_game(true)
 	_in_title = true
 	if _hud:
 		_hud.set_hud_visible(false, false, false)
 	if _title_overlay:
 		_title_overlay.show_title(GameState.has_save())
+	_apply_power_profile()
 
 
 func _on_modal_closed() -> void:
-	GameState.save_game()
+	GameState.save_game(true)
+	_apply_power_profile()
 
 
 func _perform_screenshot_capture() -> void:
