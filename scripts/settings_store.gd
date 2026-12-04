@@ -43,3 +43,31 @@ static func save_show_hud(enabled: bool) -> void:
 	cfg.load(CONFIG_PATH)
 	cfg.set_value(SECTION_DISPLAY, "show_hud", enabled)
 	cfg.save(CONFIG_PATH)
+
+
+static func load_sound_enabled() -> bool:
+	var cfg := ConfigFile.new()
+	if cfg.load(CONFIG_PATH) != OK:
+		return true
+	return bool(cfg.get_value(SECTION_DISPLAY, "sound_enabled", true))
+
+
+static func save_sound_enabled(enabled: bool) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(CONFIG_PATH)
+	cfg.set_value(SECTION_DISPLAY, "sound_enabled", enabled)
+	cfg.save(CONFIG_PATH)
+
+
+static func load_auto_fire() -> bool:
+	var cfg := ConfigFile.new()
+	if cfg.load(CONFIG_PATH) != OK:
+		return true
+	return bool(cfg.get_value(SECTION_DISPLAY, "auto_fire", true))
+
+
+static func save_auto_fire(enabled: bool) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(CONFIG_PATH)
+	cfg.set_value(SECTION_DISPLAY, "auto_fire", enabled)
+	cfg.save(CONFIG_PATH)

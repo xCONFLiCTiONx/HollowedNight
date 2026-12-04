@@ -1,0 +1,236 @@
+class_name GameData
+extends RefCounted
+
+## Static world, economy, ship system, and contract definitions for HollowedNight.
+
+const SECTOR_ORDER := [
+	"sanctuary_reach",
+	"ashen_belt",
+	"shattered_viaduct",
+	"umbral_basin",
+	"pale_crown",
+]
+
+const SECTORS := {
+	"sanctuary_reach": {
+		"id": "sanctuary_reach",
+		"name": "SANCTUARY REACH",
+		"subtitle": "SPIRE IX · SAFE ANCHORAGE",
+		"threat": 1,
+		"map_pos": Vector2(0.18, 0.54),
+		"links": ["ashen_belt", "shattered_viaduct"],
+		"has_station": true,
+		"station_name": "SANCTUARY SPIRE IX",
+		"sky_tint": Color(0.95, 0.96, 1.0, 1.0),
+		"nebula_tint": Color(0.94, 0.93, 1.0, 0.92),
+		"moon_scale": 0.78,
+		"asteroid_count": 7,
+		"relic_count": 1,
+		"enemy_pool": ["wraith", "wraith", "corsair"],
+		"enemy_count": 3,
+		"boss_id": "",
+		"market_mult": {"aether_ore": 1.0, "pale_quartz": 1.0, "spire_fragment": 1.05, "void_pearl": 1.0},
+	},
+	"ashen_belt": {
+		"id": "ashen_belt",
+		"name": "ASHEN BELT",
+		"subtitle": "DRIFTING MONOLITH VEIN",
+		"threat": 2,
+		"map_pos": Vector2(0.42, 0.28),
+		"links": ["sanctuary_reach", "umbral_basin"],
+		"has_station": false,
+		"station_name": "",
+		"sky_tint": Color(0.84, 0.88, 1.0, 1.0),
+		"nebula_tint": Color(0.82, 0.86, 1.0, 0.90),
+		"moon_scale": 0.62,
+		"asteroid_count": 12,
+		"relic_count": 2,
+		"enemy_pool": ["wraith", "corsair", "corsair"],
+		"enemy_count": 5,
+		"boss_id": "",
+		"market_mult": {"aether_ore": 1.0, "pale_quartz": 1.0, "spire_fragment": 1.0, "void_pearl": 1.0},
+	},
+	"shattered_viaduct": {
+		"id": "shattered_viaduct",
+		"name": "SHATTERED VIADUCT",
+		"subtitle": "RUINED CHOIR ARCHES",
+		"threat": 2,
+		"map_pos": Vector2(0.44, 0.76),
+		"links": ["sanctuary_reach", "umbral_basin"],
+		"has_station": false,
+		"station_name": "",
+		"sky_tint": Color(0.90, 0.86, 1.0, 1.0),
+		"nebula_tint": Color(0.86, 0.78, 0.98, 0.92),
+		"moon_scale": 0.70,
+		"asteroid_count": 9,
+		"relic_count": 3,
+		"enemy_pool": ["wraith", "corsair", "cruiser"],
+		"enemy_count": 5,
+		"boss_id": "",
+		"market_mult": {"aether_ore": 1.0, "pale_quartz": 1.0, "spire_fragment": 1.0, "void_pearl": 1.0},
+	},
+	"umbral_basin": {
+		"id": "umbral_basin",
+		"name": "UMBRAL BASIN",
+		"subtitle": "DEEP OUTPOST · OBSERVATORY IV",
+		"threat": 3,
+		"map_pos": Vector2(0.67, 0.50),
+		"links": ["ashen_belt", "shattered_viaduct", "pale_crown"],
+		"has_station": true,
+		"station_name": "OBSERVATORY IV",
+		"sky_tint": Color(0.78, 0.86, 0.98, 1.0),
+		"nebula_tint": Color(0.74, 0.84, 0.98, 0.92),
+		"moon_scale": 0.56,
+		"asteroid_count": 8,
+		"relic_count": 2,
+		"enemy_pool": ["corsair", "corsair", "cruiser"],
+		"enemy_count": 5,
+		"boss_id": "",
+		"market_mult": {"aether_ore": 1.25, "pale_quartz": 1.22, "spire_fragment": 1.30, "void_pearl": 1.35},
+	},
+	"pale_crown": {
+		"id": "pale_crown",
+		"name": "THE PALE CROWN",
+		"subtitle": "THRONE OF THE ARCHON SOVEREIGN",
+		"threat": 4,
+		"map_pos": Vector2(0.87, 0.48),
+		"links": ["umbral_basin"],
+		"has_station": false,
+		"station_name": "",
+		"sky_tint": Color(1.0, 0.88, 0.92, 1.0),
+		"nebula_tint": Color(0.95, 0.82, 0.90, 0.95),
+		"moon_scale": 0.88,
+		"asteroid_count": 6,
+		"relic_count": 2,
+		"enemy_pool": ["corsair", "cruiser"],
+		"enemy_count": 3,
+		"boss_id": "archon_sovereign",
+		"market_mult": {"aether_ore": 1.0, "pale_quartz": 1.0, "spire_fragment": 1.0, "void_pearl": 1.0},
+	},
+}
+
+const COMMODITIES := {
+	"aether_ore": {
+		"id": "aether_ore",
+		"name": "Aether Ore",
+		"base_price": 18,
+		"color": Color(0.56, 0.78, 1.0, 1.0),
+	},
+	"pale_quartz": {
+		"id": "pale_quartz",
+		"name": "Pale Quartz",
+		"base_price": 36,
+		"color": Color(0.95, 0.94, 0.88, 1.0),
+	},
+	"spire_fragment": {
+		"id": "spire_fragment",
+		"name": "Spire Fragment",
+		"base_price": 68,
+		"color": Color(0.84, 0.76, 1.0, 1.0),
+	},
+	"void_pearl": {
+		"id": "void_pearl",
+		"name": "Void Pearl",
+		"base_price": 125,
+		"color": Color(1.0, 0.88, 0.64, 1.0),
+	},
+}
+
+const COMMODITY_ORDER := ["aether_ore", "pale_quartz", "spire_fragment", "void_pearl"]
+
+const UPGRADE_COSTS := [120, 280, 540] # Tier 1->2, 2->3, 3->4
+
+const UPGRADE_SYSTEMS := {
+	"weapon": {
+		"id": "weapon",
+		"name": "LANCE ARRAY",
+		"desc": "Increases cannon barrels & bolt damage",
+		"stat_labels": ["2×16 DMG", "2×22 Rapid", "3×25 Fan", "4×30 Lance"],
+	},
+	"aegis": {
+		"id": "aegis",
+		"name": "AEGIS WARD",
+		"desc": "Boosts shield capacity & Ward recharge",
+		"stat_labels": ["80 CAP", "115 CAP", "155 CAP", "210 CAP"],
+	},
+	"hull": {
+		"id": "hull",
+		"name": "CARAPACE HULL",
+		"desc": "Reinforces obsidian vessel armor plating",
+		"stat_labels": ["120 HP", "165 HP", "220 HP", "290 HP"],
+	},
+	"drive": {
+		"id": "drive",
+		"name": "ION THRUSTER",
+		"desc": "Raises flight speed & lowers Drift cooldown",
+		"stat_labels": ["440 SPD", "505 SPD", "570 SPD", "640 SPD"],
+	},
+	"scanner": {
+		"id": "scanner",
+		"name": "ASTROLABE ARRAY",
+		"desc": "Expands Scan pulse, tractor pull & cargo bay",
+		"stat_labels": ["12 CARGO", "18 CARGO", "26 CARGO", "36 CARGO"],
+	},
+}
+
+const UPGRADE_ORDER := ["weapon", "aegis", "hull", "drive", "scanner"]
+
+const CONTRACTS := {
+	"clear_rim": {
+		"id": "clear_rim",
+		"title": "Purge the Outer Rim",
+		"desc": "Destroy 4 hostile raiders in Sanctuary Reach.",
+		"type": "kill",
+		"sector": "sanctuary_reach",
+		"target": 4,
+		"reward_lumens": 140,
+		"reward_xp": 80,
+		"repeatable": true,
+	},
+	"harvest_belt": {
+		"id": "harvest_belt",
+		"title": "Harvest the Ashen Vein",
+		"desc": "Collect 6 ore or quartz shards in Ashen Belt.",
+		"type": "collect",
+		"sector": "ashen_belt",
+		"target": 6,
+		"reward_lumens": 190,
+		"reward_xp": 110,
+		"repeatable": true,
+	},
+	"echoes_viaduct": {
+		"id": "echoes_viaduct",
+		"title": "Echoes of the Choir",
+		"desc": "Pulse-Scan 2 Void Relics in Shattered Viaduct.",
+		"type": "scan_relic",
+		"sector": "shattered_viaduct",
+		"target": 2,
+		"reward_lumens": 240,
+		"reward_xp": 140,
+		"repeatable": true,
+	},
+	"silence_corsairs": {
+		"id": "silence_corsairs",
+		"title": "Break the Basin Blockade",
+		"desc": "Destroy 6 hostile ships in Umbral Basin.",
+		"type": "kill",
+		"sector": "umbral_basin",
+		"target": 6,
+		"reward_lumens": 320,
+		"reward_xp": 190,
+		"repeatable": true,
+	},
+	"dethrone_sovereign": {
+		"id": "dethrone_sovereign",
+		"title": "Dethrone the Archon Sovereign",
+		"desc": "Defeat the Archon Sovereign in The Pale Crown.",
+		"type": "boss",
+		"sector": "pale_crown",
+		"target": 1,
+		"reward_lumens": 750,
+		"reward_xp": 450,
+		"repeatable": true,
+	},
+}
+
+const CONTRACT_ORDER := ["clear_rim", "harvest_belt", "echoes_viaduct", "silence_corsairs", "dethrone_sovereign"]

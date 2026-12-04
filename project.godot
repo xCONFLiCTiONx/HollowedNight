@@ -11,12 +11,16 @@ config_version=5
 [application]
 
 config/name="HollowedNight"
-config/description="HollowedNight — Atmospheric 2D Dark Gothic Sci-Fi Visual Showcase"
-run/main_scene="res://scenes/showcase/VisualShowcase.tscn"
+config/description="HollowedNight — 2D Dark Gothic Sci-Fi Space RPG"
+run/main_scene="res://scenes/game/HollowedNightGame.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(0.0196078, 0.027451, 0.054902, 1)
 boot_splash/image="res://assets/icons/hollowednight_icon.png"
 config/icon="res://assets/icons/hollowednight_icon.png"
+
+[autoload]
+
+GameState="*res://scripts/game_state.gd"
 
 [display]
 
