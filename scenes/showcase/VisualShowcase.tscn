@@ -1,8 +1,9 @@
-[gd_scene load_steps=58 format=3]
+[gd_scene load_steps=59 format=3]
 
 [ext_resource type="Script" path="res://scripts/showcase_director.gd" id="1_dir"]
 [ext_resource type="Script" path="res://scripts/hud_controller.gd" id="2_hud"]
 [ext_resource type="Script" path="res://scripts/vessel_gauge_overlay.gd" id="3_gauge"]
+[ext_resource type="Script" path="res://scripts/settings_gear_icon.gd" id="46_gear"]
 
 [ext_resource type="Texture2D" path="res://assets/backgrounds/bg_void_sky.png" id="4_sky"]
 [ext_resource type="Texture2D" path="res://assets/backgrounds/bg_nebula_far.png" id="5_nebfar"]
@@ -642,17 +643,23 @@ theme_override_font_sizes/font_size = 13
 text = "SANCTUARY REACH  ·  SPIRE IX"
 horizontal_alignment = 1
 
-[node name="RightTelemetryBlock" type="PanelContainer" parent="HUDLayer/HUDRoot/MainLayout/TopBar"]
+[node name="RightCluster" type="HBoxContainer" parent="HUDLayer/HUDRoot/MainLayout/TopBar"]
 layout_mode = 2
 size_flags_horizontal = 10
 size_flags_vertical = 4
+theme_override_constants/separation = 10
+alignment = 2
+
+[node name="RightTelemetryBlock" type="PanelContainer" parent="HUDLayer/HUDRoot/MainLayout/TopBar/RightCluster"]
+layout_mode = 2
+size_flags_vertical = 4
 theme_override_styles/panel = SubResource("StyleBoxFlat_hud_pill")
 
-[node name="RightVBox" type="VBoxContainer" parent="HUDLayer/HUDRoot/MainLayout/TopBar/RightTelemetryBlock"]
+[node name="RightVBox" type="VBoxContainer" parent="HUDLayer/HUDRoot/MainLayout/TopBar/RightCluster/RightTelemetryBlock"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="TelemetryTop" type="Label" parent="HUDLayer/HUDRoot/MainLayout/TopBar/RightTelemetryBlock/RightVBox"]
+[node name="TelemetryTop" type="Label" parent="HUDLayer/HUDRoot/MainLayout/TopBar/RightCluster/RightTelemetryBlock/RightVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.94, 0.89, 0.94)
 theme_override_fonts/font = SubResource("FontVariation_sub")
@@ -660,13 +667,42 @@ theme_override_font_sizes/font_size = 13
 text = "VOID CALM  ·  ORBIT 412 KM"
 horizontal_alignment = 2
 
-[node name="TelemetryBot" type="Label" parent="HUDLayer/HUDRoot/MainLayout/TopBar/RightTelemetryBlock/RightVBox"]
+[node name="TelemetryBot" type="Label" parent="HUDLayer/HUDRoot/MainLayout/TopBar/RightCluster/RightTelemetryBlock/RightVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.62, 0.82, 1, 0.90)
 theme_override_fonts/font = SubResource("FontVariation_sub")
 theme_override_font_sizes/font_size = 12
 text = "RESONANCE STEADY  ·  -184°C"
 horizontal_alignment = 2
+
+[node name="SettingsBtn" type="Button" parent="HUDLayer/HUDRoot/MainLayout/TopBar/RightCluster"]
+custom_minimum_size = Vector2(54, 54)
+layout_mode = 2
+size_flags_vertical = 4
+tooltip_text = "Display Settings"
+focus_mode = 0
+
+[node name="Frame" type="TextureRect" parent="HUDLayer/HUDRoot/MainLayout/TopBar/RightCluster/SettingsBtn"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("39_cmd")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="GearIcon" type="Control" parent="HUDLayer/HUDRoot/MainLayout/TopBar/RightCluster/SettingsBtn"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("46_gear")
 
 [node name="Spacer" type="Control" parent="HUDLayer/HUDRoot/MainLayout"]
 layout_mode = 2

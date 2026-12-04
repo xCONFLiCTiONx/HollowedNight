@@ -40,6 +40,9 @@
 - **Safe-Area Awareness**: `ShowcaseDirector._apply_safe_area_margins()` queries `DisplayServer.get_display_safe_area()` on startup and viewport resize so punch-hole cameras and rounded S23 FE corners never clip HUD panels.
 - **Top-Left (`LeftVesselBlock`)**: `hud_vessel_crest.png` (`76×76` logical) housing `VesselGaugeOverlay` anti-aliased radial arcs (`Aegis` outer cyan arc, `Hull` inner ivory arc), paired with `NOCTURNE-IV`, status readout, and 4 resonance pips.
 - **Top-Center (`CenterSectorBlock`)**: `HOLLOWEDNIGHT` title, tapered `hud_frame_divider.png` hairline, and `SANCTUARY REACH · SPIRE IX`.
-- **Top-Right (`RightTelemetryBlock`)**: Translucent `#0A0E1C` pill (`border alpha 0.34`) displaying orbit and resonance status.
+- **Top-Right (`RightCluster`)**: Translucent `#0A0E1C` telemetry pill (`VOID CALM · ORBIT 412 KM`) paired with a chamfered `SettingsBtn` housing a procedurally drawn 8-tooth astrolabe gear (`SettingsGearIcon`).
+- **HUD Zoom & Display Settings (`SettingsOverlay`)**:
+  - Layout-aware **HUD Zoom** scales fonts, crest sizes, arc stroke widths, dividers, and button dimensions natively from **`85%` to `200%`** (default **`130%`**, quick presets `100%` / `125%` / `150%` / `175%` / `200%`, persisted via `ConfigFile` at `user://settings.cfg`).
+  - Centered translucent-backdrop **Display Settings** modal (`580px` wide) lets players preview live HUD zoom changes in real time across all screen corners and toggle HUD visibility (revealing a subtle top-right `RestoreSettingsBtn` when hidden).
 - **World-Anchored Target (`TargetReticle`)**: Gently breathing `hud_target_bracket.png` (`410×370`) framing the Orbital Sanctuary with caption `SANCTUARY SPIRE · 2.4 KM`.
 - **Bottom-Right (`CommandBar`)**: Four `62×62` chamfered `hud_command_crest.png` medallions (`DRIFT`, `SCAN`, `WARD`, `DOCK`) demonstrating mobile HUD craftsmanship (non-interactive in this visual milestone).

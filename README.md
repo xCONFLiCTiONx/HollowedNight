@@ -15,7 +15,7 @@
   - **Midground Debris**: Five independently floating gothic masonry and obsidian asteroid shards (`debris_shard_01..05.png`).
   - **Hero Vessel**: `ship_nocturne_hero.png` (`Nocturne-IV`) silhouetted against the sunlit lunar terminator with pulsing reactor glow and triple `Line2D` ion contrails (`engine_trail.gdshader`).
   - **Foreground Proscenium**: Ink-black `fg_left_viaduct_cliff.png` and `fg_right_outcrop.png` with root-pinned swaying bioluminescent spore clusters (`flora_spore_01..03.png`, `flora_sway.gdshader`).
-  - **Mobile HUD Mockup**: Safe-area-aware `Cinzel` & `Exo 2` HUD (`hud_vessel_crest.png` with live `VesselGaugeOverlay` arcs, target bracket over the Sanctuary Spire, and passive command crests).
+  - **Mobile HUD Mockup & Display Settings**: Safe-area-aware `Cinzel` & `Exo 2` HUD (`hud_vessel_crest.png` with live `VesselGaugeOverlay` arcs, target bracket over the Sanctuary Spire, passive command crests, and a top-right **Display Settings** gear button with persistent **HUD Zoom** `85%–200%`, default `130%`, saved in `user://settings.cfg`).
 - **Reusable Asset Verification** (`scenes/showcase/AssetGallery.tscn`): Displays every isolated sprite and background layer independently on a clean inspection grid.
 
 ---
@@ -40,8 +40,13 @@ Open `E:\HollowedNight\project.godot` in Godot 4.7.2 and press **F5** (or run fr
 ```
 
 Keyboard preview shortcuts on desktop:
+- `Esc`: Open / close Display Settings (HUD Zoom `85%–200%`, HUD Overlay toggle)
 - `H`: Toggle HUD mockup visibility
 - `Space`: Pause / resume ambient camera drift
+
+Optional CLI preview flags:
+- `--hud-zoom=1.75`: Preview a specific HUD zoom scale without altering saved settings
+- `--open-settings`: Launch straight into the Display Settings modal
 
 ---
 

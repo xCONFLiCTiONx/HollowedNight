@@ -15,6 +15,9 @@ var _paused := false
 var _capture_path := ""
 var _capture_frames := 0
 var _capture_wait_sec := 1.35
+var _cli_no_hud := false
+var _cli_open_settings := false
+var _cli_hud_zoom := -1.0
 
 var _plane_base_pos: Dictionary = {}
 var _plane_factors := {
@@ -45,7 +48,7 @@ const TRAIL_POINTS := 22
 @onready var _nebula_mid_a: Sprite2D = $Plane1_NebulaFar/NebulaMidA
 @onready var _mist_veil: Sprite2D = $Plane10_Atmosphere/MistVeil
 @onready var _hud_layer: CanvasLayer = $HUDLayer
-@onready var _target_reticle: Control = $HUDLayer/HUDRoot/WorldTargetAnchor/TargetReticle
+@onready var _hud_controller: HudController = $HUDLayer/HUDRoot
 @onready var _world_target_anchor: Control = $HUDLayer/HUDRoot/WorldTargetAnchor
 @onready var _sanctuary_node: Node2D = $Plane5_Sanctuary/SanctuaryRoot
 
@@ -56,6 +59,15 @@ func _ready() -> void:
 	_seed_contrails()
 	_apply_safe_area_margins()
 	get_viewport().size_changed.connect(_apply_safe_area_margins)
+	if _hud_controller:
+		if _cli_hud_zoom > 0.0:
+			_hud_controller.apply_hud_zoom(_cli_hud_zoom, false)
+		if _cli_no_hud:
+			_hud_controller.set_hud_visible(false, false)
+			if _hud_layer:
+				_hud_layer.visible = false
+		if _cli_open_settings:
+			_hud_controller.set_settings_open(true)
 
 
 func _parse_cli_args() -> void:
@@ -64,8 +76,11 @@ func _parse_cli_args() -> void:
 		if arg.begins_with("--capture-screenshot="):
 			_capture_path = arg.trim_prefix("--capture-screenshot=")
 		elif arg == "--no-hud":
-			if _hud_layer:
-				_hud_layer.visible = false
+			_cli_no_hud = true
+		elif arg == "--open-settings":
+			_cli_open_settings = true
+		elif arg.begins_with("--hud-zoom="):
+			_cli_hud_zoom = float(arg.trim_prefix("--hud-zoom="))
 		elif arg == "--gallery":
 			get_tree().change_scene_to_file.call_deferred("res://scenes/showcase/AssetGallery.tscn")
 			return
@@ -106,8 +121,10 @@ func _seed_contrails() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_H and _hud_layer:
-			_hud_layer.visible = not _hud_layer.visible
+		if event.keycode == KEY_H and _hud_controller:
+			_hud_controller.toggle_hud_visibility()
+		elif event.keycode == KEY_ESCAPE and _hud_controller:
+			_hud_controller.toggle_settings()
 		elif event.keycode == KEY_SPACE:
 			_paused = not _paused
 
