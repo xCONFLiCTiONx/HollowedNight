@@ -430,13 +430,7 @@ func _process(delta: float) -> void:
 	if _offline_tick_timer >= 5.0:
 		_offline_tick_timer = 0.0
 		GameState.process_offline_progress(false)
-
-	# Periodic local autosave every 15s while playing so sudden OS kills never lose progress
-	if not _in_title:
-		_autosave_timer += delta
-		if _autosave_timer >= 15.0:
-			_autosave_timer = 0.0
-			GameState.save_game(false)
+		GameState.flush_dirty_save()
 
 	if _player:
 		_player.step_flight(delta, modal_blocking, SECTOR_BOUNDS)

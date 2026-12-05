@@ -158,19 +158,20 @@ func refresh_ship_visuals() -> void:
 		return
 	var ship := GameState.get_active_ship()
 	var shid := str(ship.get("id", "nocturne_skiff"))
-	var sc := float(ship.get("scale", 0.28))
+	if shid == _loaded_ship_id:
+		return
+	_loaded_ship_id = shid
 
-	if shid != _loaded_ship_id:
-		_loaded_ship_id = shid
-		var spr_path := str(ship.get("sprite", "res://assets/sprites/ships/ship_nocturne_hero.png"))
-		var glow_path := str(ship.get("glow", "res://assets/sprites/ships/ship_nocturne_glow.png"))
-		var tex := load(spr_path) as Texture2D
-		if tex != null:
-			_sprite.texture = tex
-		if is_instance_valid(_glow_sprite):
-			var gtex := load(glow_path) as Texture2D
-			if gtex != null:
-				_glow_sprite.texture = gtex
+	var sc := float(ship.get("scale", 0.28))
+	var spr_path := str(ship.get("sprite", "res://assets/sprites/ships/ship_nocturne_hero.png"))
+	var glow_path := str(ship.get("glow", "res://assets/sprites/ships/ship_nocturne_glow.png"))
+	var tex := load(spr_path) as Texture2D
+	if tex != null:
+		_sprite.texture = tex
+	if is_instance_valid(_glow_sprite):
+		var gtex := load(glow_path) as Texture2D
+		if gtex != null:
+			_glow_sprite.texture = gtex
 
 	_sprite.scale = Vector2(sc, sc)
 	_sprite.modulate = ship.get("tint", Color.WHITE)

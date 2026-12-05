@@ -18,16 +18,22 @@ static func clamp_hud_zoom(zoom: float) -> float:
 	return clampf(snapped, MIN_HUD_ZOOM, MAX_HUD_ZOOM)
 
 
+static var _cached_cfg: ConfigFile = null
+
+
+static func _ensure_cache() -> ConfigFile:
+	if _cached_cfg == null:
+		_cached_cfg = ConfigFile.new()
+		_cached_cfg.load(CONFIG_PATH)
+	return _cached_cfg
+
+
 static func _get_val(section: String, key: String, default_val: Variant) -> Variant:
-	var cfg := ConfigFile.new()
-	if cfg.load(CONFIG_PATH) != OK:
-		return default_val
-	return cfg.get_value(section, key, default_val)
+	return _ensure_cache().get_value(section, key, default_val)
 
 
 static func _set_val(section: String, key: String, val: Variant) -> void:
-	var cfg := ConfigFile.new()
-	cfg.load(CONFIG_PATH)
+	var cfg := _ensure_cache()
 	cfg.set_value(section, key, val)
 	cfg.save(CONFIG_PATH)
 

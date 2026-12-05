@@ -86,6 +86,7 @@ var completed_contracts: Array[String] = []
 var save_updated_at_ms: int = 0
 var sync_revision: int = 0
 var last_offline_summary: String = ""
+var _save_dirty: bool = false
 
 const CloudSyncScript := preload("res://scripts/cloud_sync.gd")
 
@@ -230,14 +231,20 @@ func serialize_state() -> Dictionary:
 
 
 func save_game(trigger_cloud: bool = false) -> void:
+	_save_dirty = false
 	save_updated_at_ms = _now_ms()
 	var payload := serialize_state()
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify(payload, "\t"))
+		f.store_string(JSON.stringify(payload))
 		f.close()
 	if trigger_cloud and cloud_sync and SettingsStore.load_auto_sync() and not SettingsStore.load_sync_url().is_empty():
 		cloud_sync.sync_now(false, false)
+
+
+func flush_dirty_save() -> void:
+	if _save_dirty:
+		save_game(false)
 
 
 func load_game() -> bool:
@@ -602,7 +609,7 @@ func add_lumens(amount: int) -> void:
 		return
 	lumens += v
 	lifetime_earned += v
-	save_game(false)
+	_save_dirty = true
 	state_changed.emit()
 
 
@@ -618,7 +625,7 @@ func add_xp(amount: int) -> void:
 		attribute_points += 1
 		notification_posted.emit("RANK UP · LEVEL %d (+1 CHARACTER POINT)" % pilot_rank, Color(1.0, 0.90, 0.62, 1.0))
 		needed = pilot_rank * 180
-	save_game(false)
+	_save_dirty = true
 	state_changed.emit()
 
 
@@ -641,7 +648,7 @@ func add_cargo_item(item_id: String, amount: int = 1) -> int:
 	if GameData.ORES.has(item_id):
 		total_ore_mined += accepted
 		_advance_contracts("mine", current_sector_id, accepted)
-	save_game(false)
+	_save_dirty = true
 	state_changed.emit()
 	return accepted
 
