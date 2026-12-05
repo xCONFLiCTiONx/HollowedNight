@@ -14,6 +14,19 @@ func _initialize() -> void:
 		assert(links.size() >= 1, "Sector must have at least 1 warp link: " + sid)
 		assert(GameData.NPCS.has(str(GameData.SECTORS[sid]["npc_id"])), "Missing NPC for " + sid)
 
+	# 1b. Verify all 6 playable ships have unique, existing sprite & glow assets
+	assert(GameData.SHIP_ORDER.size() == 6, "Expected 6 playable ships")
+	var seen_sprites := {}
+	for shid in GameData.SHIP_ORDER:
+		assert(GameData.SHIPS.has(shid), "Missing ship data: " + shid)
+		var sh: Dictionary = GameData.SHIPS[shid]
+		var sp := str(sh.get("sprite", ""))
+		var gp := str(sh.get("glow", ""))
+		assert(not sp.is_empty() and ResourceLoader.exists(sp), "Missing ship sprite: " + sp)
+		assert(not gp.is_empty() and ResourceLoader.exists(gp), "Missing ship glow: " + gp)
+		assert(not seen_sprites.has(sp), "Duplicate ship sprite detected: " + sp)
+		seen_sprites[sp] = true
+
 	# 2. Fresh campaign & starter mining ship
 	gs.reset_new_game(true)
 	assert(gs.lumens == 240, "Starting lumens should be 240")

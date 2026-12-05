@@ -601,8 +601,29 @@ func _build_shipyard_tab() -> void:
 		var equipped: bool = GameState.active_ship_id == str(shid)
 		var row := _make_row_panel()
 		var hb := HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 10)
+		hb.add_theme_constant_override("separation", 12)
 		row.add_child(hb)
+
+		# Ship hull preview thumbnail so players immediately see each vessel's unique silhouette
+		var preview_frame := PanelContainer.new()
+		preview_frame.custom_minimum_size = Vector2(114, 68)
+		var pstyle := StyleBoxFlat.new()
+		pstyle.bg_color = Color(0.05, 0.07, 0.14, 0.94)
+		pstyle.border_color = Color(1.0, 0.86, 0.50, 0.85) if equipped else (Color(0.56, 0.82, 1.0, 0.65) if owned else Color(0.32, 0.38, 0.56, 0.55))
+		pstyle.set_border_width_all(1)
+		pstyle.set_corner_radius_all(8)
+		pstyle.content_margin_left = 6
+		pstyle.content_margin_right = 6
+		pstyle.content_margin_top = 4
+		pstyle.content_margin_bottom = 4
+		preview_frame.add_theme_stylebox_override("panel", pstyle)
+		var tex_rect := TextureRect.new()
+		tex_rect.texture = load(str(sh.get("sprite", "res://assets/sprites/ships/ship_nocturne_hero.png"))) as Texture2D
+		tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tex_rect.custom_minimum_size = Vector2(100, 58)
+		preview_frame.add_child(tex_rect)
+		hb.add_child(preview_frame)
 
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL

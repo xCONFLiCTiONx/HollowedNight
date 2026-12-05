@@ -37,6 +37,12 @@ var _trail_lower: Line2D
 var _ion_motes: CPUParticles2D
 var _beam_lines: Array[Line2D] = []
 var _beam_glow_lines: Array[Line2D] = []
+var _loaded_ship_id := ""
+var _nozzle_x := -84.0
+var _beam_origin_x := 38.0
+var _beam_spread := 10.0
+var _trail_spread := 8.5
+var _engine_color := Color(0.54, 0.84, 1.0, 1.0)
 
 
 func _ready() -> void:
@@ -151,11 +157,54 @@ func refresh_ship_visuals() -> void:
 	if not is_instance_valid(_sprite):
 		return
 	var ship := GameState.get_active_ship()
+	var shid := str(ship.get("id", "nocturne_skiff"))
 	var sc := float(ship.get("scale", 0.28))
+
+	if shid != _loaded_ship_id:
+		_loaded_ship_id = shid
+		var spr_path := str(ship.get("sprite", "res://assets/sprites/ships/ship_nocturne_hero.png"))
+		var glow_path := str(ship.get("glow", "res://assets/sprites/ships/ship_nocturne_glow.png"))
+		var tex := load(spr_path) as Texture2D
+		if tex != null:
+			_sprite.texture = tex
+		if is_instance_valid(_glow_sprite):
+			var gtex := load(glow_path) as Texture2D
+			if gtex != null:
+				_glow_sprite.texture = gtex
+
 	_sprite.scale = Vector2(sc, sc)
 	_sprite.modulate = ship.get("tint", Color.WHITE)
 	if is_instance_valid(_glow_sprite):
 		_glow_sprite.scale = Vector2(sc, sc)
+
+	_engine_color = ship.get("engine_color", Color(0.54, 0.84, 1.0, 1.0))
+	_nozzle_x = float(ship.get("nozzle_x", -84.0))
+	_beam_origin_x = float(ship.get("beam_origin_x", 38.0))
+	_beam_spread = float(ship.get("beam_spread", 10.0))
+	_trail_spread = float(ship.get("trail_spread", 8.5))
+	var trail_w := float(ship.get("trail_width", 8.0))
+
+	if is_instance_valid(_engine_halo):
+		_engine_halo.position = Vector2(_nozzle_x * 0.65, 0.0)
+		var halo_sc := sc * 2.05
+		_engine_halo.scale = Vector2(halo_sc, halo_sc)
+		_engine_halo.modulate = Color(_engine_color.r, _engine_color.g, _engine_color.b, 0.42)
+	if is_instance_valid(_ion_motes):
+		_ion_motes.position = Vector2(_nozzle_x - 8.0, 0.0)
+		_ion_motes.color = Color(_engine_color.r, _engine_color.g, _engine_color.b, 0.42)
+	if is_instance_valid(_trail_center):
+		_trail_center.width = trail_w
+		var cmat := _trail_center.material as ShaderMaterial
+		if cmat != null:
+			cmat.set_shader_parameter("edge_color", Color(_engine_color.r, _engine_color.g, _engine_color.b, 0.88))
+	if is_instance_valid(_trail_upper) and is_instance_valid(_trail_lower):
+		var wing_w := maxf(3.0, trail_w * 0.42)
+		_trail_upper.width = wing_w
+		_trail_lower.width = wing_w
+		var wmat := _trail_upper.material as ShaderMaterial
+		if wmat != null:
+			wmat.set_shader_parameter("edge_color", Color(_engine_color.r, _engine_color.g, _engine_color.b, 0.82))
+	_update_contrails()
 
 
 func reset_at(pos: Vector2) -> void:
@@ -328,10 +377,10 @@ func _draw_mining_beams(target_rock: ResourceNode) -> void:
 			continue
 		var lat := 0.0
 		if beam_count == 2:
-			lat = -11.0 if i == 0 else 11.0
+			lat = -_beam_spread if i == 0 else _beam_spread
 		elif beam_count == 3:
-			lat = -14.0 if i == 0 else (0.0 if i == 1 else 14.0)
-		var origin := global_position + fwd * 22.0 + right * lat
+			lat = -_beam_spread if i == 0 else (0.0 if i == 1 else _beam_spread)
+		var origin := global_position + fwd * _beam_origin_x + right * lat
 		var wobble := Vector2(sin(_elapsed * 8.0 + float(i) * 2.1), cos(_elapsed * 7.2 + float(i) * 1.7)) * 6.0
 		var dest := target_rock.global_position + wobble
 		var pts := PackedVector2Array([origin, dest])
@@ -366,14 +415,14 @@ func _update_contrails() -> void:
 	var c_pts := PackedVector2Array()
 	var u_pts := PackedVector2Array()
 	var l_pts := PackedVector2Array()
-	var nozzle := Vector2(-84.0, 1.0)
+	var nozzle := Vector2(_nozzle_x, 0.0)
 	for i in range(TRAIL_POINTS):
 		var frac := float(i) / float(TRAIL_POINTS - 1)
 		var x := nozzle.x - frac * trail_len
 		var wake := sin(_elapsed * 4.0 - frac * 5.5) * (0.9 + frac * 3.0)
 		c_pts.append(Vector2(x, nozzle.y + wake * 0.45))
-		u_pts.append(Vector2(x, nozzle.y - 8.5 - frac * 4.5 + wake * 0.6))
-		l_pts.append(Vector2(x, nozzle.y + 8.5 + frac * 4.5 + wake * 0.6))
+		u_pts.append(Vector2(x, nozzle.y - _trail_spread - frac * 4.5 + wake * 0.6))
+		l_pts.append(Vector2(x, nozzle.y + _trail_spread + frac * 4.5 + wake * 0.6))
 	_trail_center.points = c_pts
 	_trail_upper.points = u_pts
 	_trail_lower.points = l_pts
