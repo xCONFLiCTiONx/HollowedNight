@@ -20,7 +20,7 @@ if ($Run) {
 $ProjectRoot = $PSScriptRoot
 $BuildDir = Join-Path $ProjectRoot "build"
 $PresetFile = Join-Path $ProjectRoot "export_presets.cfg"
-$PackageId = "com.hollowednight.showcase"
+$PackageId = "cc.xconflictionx.hollowednight"
 $ActivityName = "com.godot.game.GodotAppLauncher"
 
 if (-not (Test-Path $PresetFile)) {
