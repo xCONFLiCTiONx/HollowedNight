@@ -175,6 +175,7 @@ func _wire_signals() -> void:
 		_hud.map_pressed.connect(open_map_modal)
 		_hud.title_requested.connect(return_to_title)
 		_hud.power_settings_changed.connect(_apply_power_profile)
+		_hud.settings_closed.connect(_on_settings_closed)
 
 	if _station_modal:
 		_station_modal.closed.connect(_on_modal_closed)
@@ -215,6 +216,8 @@ func _wire_signals() -> void:
 			_apply_power_profile()
 		)
 		_title_overlay.settings_pressed.connect(func():
+			if _title_overlay:
+				_title_overlay.visible = false
 			if _hud:
 				_hud.set_settings_open(true)
 		)
@@ -384,6 +387,9 @@ func _pick_clear_pos(rng: RandomNumberGenerator, avoid: Vector2, min_dist: float
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _in_title:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+			if _hud and _hud.is_settings_open():
+				_hud.set_settings_open(false)
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
@@ -708,6 +714,15 @@ func return_to_title() -> void:
 		_hud.set_hud_visible(false, false, false)
 	if _title_overlay:
 		_title_overlay.show_title(GameState.has_save())
+	_apply_power_profile()
+
+
+func _on_settings_closed() -> void:
+	if _in_title:
+		if _hud:
+			_hud.set_hud_visible(false, false, false)
+		if _title_overlay:
+			_title_overlay.show_title(GameState.has_save())
 	_apply_power_profile()
 
 

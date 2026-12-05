@@ -20,12 +20,17 @@ if ($Run) {
 $ProjectRoot = $PSScriptRoot
 $BuildDir = Join-Path $ProjectRoot "build"
 $PresetFile = Join-Path $ProjectRoot "export_presets.cfg"
-$PackageId = "cc.xconflictionx.hollowednight"
 $ActivityName = "com.godot.game.GodotAppLauncher"
 
 if (-not (Test-Path $PresetFile)) {
     Write-Error "Missing export_presets.cfg in $ProjectRoot. Copy export_presets.cfg.example to export_presets.cfg and configure your keystore."
     exit 1
+}
+
+$PackageId = "cc.xconflictionx.hollowednight"
+$PkgMatch = Select-String -Path $PresetFile -Pattern '^\s*package/unique_name\s*=\s*"([^"]+)"' | Select-Object -First 1
+if ($PkgMatch -and $PkgMatch.Matches.Count -gt 0) {
+    $PackageId = $PkgMatch.Matches[0].Groups[1].Value
 }
 
 function Find-GodotConsole {

@@ -15,6 +15,7 @@ signal dock_pressed
 signal map_pressed
 signal title_requested
 signal power_settings_changed
+signal settings_closed
 
 var _hud_zoom := SettingsStore.DEFAULT_HUD_ZOOM
 var _hud_visible := true
@@ -422,6 +423,7 @@ func _build_restore_btn() -> void:
 func _build_settings_modal() -> void:
 	_settings_overlay = ColorRect.new()
 	_settings_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_settings_overlay.z_index = 20
 	_settings_overlay.color = Color(0.016, 0.024, 0.055, 0.56)
 	_settings_overlay.visible = false
 	_settings_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -960,11 +962,14 @@ func toggle_settings() -> void:
 
 
 func set_settings_open(open: bool) -> void:
+	var was_open := _settings_open
 	_settings_open = open
 	if _settings_overlay:
 		_settings_overlay.visible = open
 	if open:
 		_refresh_settings_ui()
+	elif was_open:
+		settings_closed.emit()
 	power_settings_changed.emit()
 
 
