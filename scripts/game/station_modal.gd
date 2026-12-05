@@ -426,6 +426,7 @@ func _build_market_tab() -> void:
 # --- 3. OFFLINE MINING BARGES & PASSIVE MOONS ---
 
 func _build_barges_tab() -> void:
+	GameState.process_offline_progress(false)
 	_body_container.add_child(_lbl("AUTONOMOUS OFFLINE MINING BARGES (%d / %d DEPLOYED) — MINES IN REAL TIME WHILE CLOSED" % [GameState.deployed_barges.size(), GameState.get_max_barges()], 13, Color(1.0, 0.88, 0.56, 0.96)))
 
 	if GameState.deployed_barges.is_empty():
@@ -500,15 +501,27 @@ func _build_barges_tab() -> void:
 			var odef: Dictionary = GameData.ORES[str(m["ore_id"])]
 			info.add_child(_lbl("%s  ·  %s (%.0f%% RICHNESS)" % [str(m["name"]).to_upper(), str(odef["name"]).to_upper(), float(m["richness"]) * 100.0], 14, odef["color"]))
 			if not existing_ex.is_empty():
+				var lvl := maxi(1, int(existing_ex["level"]))
 				var st := int(floor(float(existing_ex.get("stored_units", 0.0))))
-				info.add_child(_lbl("Extractor Lv %d  ·  Stored: %d / %d units (mines offline)" % [int(existing_ex["level"]), st, int(existing_ex["max_storage"])], 12, Color(0.78, 0.86, 0.96, 0.92)))
+				var moon_sk := 1.0 + float(GameState.get_skill("moon_harvesting") - 1) * 0.15
+				var rate_hr := 22.0 * float(lvl) * float(existing_ex.get("richness", 1.0)) * moon_sk
+				info.add_child(_lbl("Extractor Lv %d  ·  Stored: %d / %d units  ·  Rate: %.1f/hr (mines offline)" % [lvl, st, int(existing_ex["max_storage"]), rate_hr], 12, Color(0.78, 0.86, 0.96, 0.92)))
 				var col_b := _make_action_btn("COLLECT (%d)" % st, st > 0, func():
 					GameState.collect_moon_extractor(mid)
 					_rebuild_body()
 				)
 				col_b.disabled = st <= 0
-				col_b.custom_minimum_size = Vector2(140, 36)
+				col_b.custom_minimum_size = Vector2(130, 36)
 				hb.add_child(col_b)
+				if lvl < 4:
+					var ucost := 1200 * (lvl + 1)
+					var upg_b := _make_action_btn("UPG (%d LM)" % ucost, GameState.lumens >= ucost, func():
+						GameState.upgrade_moon_extractor(mid)
+						_rebuild_body()
+					)
+					upg_b.disabled = GameState.lumens < ucost
+					upg_b.custom_minimum_size = Vector2(130, 36)
+					hb.add_child(upg_b)
 			else:
 				info.add_child(_lbl("Surveyed and ready for a passive Moon Extractor (1200 LM).", 12, Color(0.72, 0.82, 0.94, 0.88)))
 				var cap_m: Dictionary = m

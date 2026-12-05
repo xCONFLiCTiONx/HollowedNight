@@ -5,19 +5,21 @@ extends Node2D
 
 var station_name := "SANCTUARY SPIRE IX"
 var dock_radius := 360.0
+var _accent_color := Color(0.56, 0.78, 1.0, 1.0)
 var _player_near := false
 var _time := 0.0
 
 
-func setup(pos: Vector2, title: String) -> void:
+func setup(pos: Vector2, title: String, accent_color: Color = Color(0.66, 0.86, 1.0, 1.0)) -> void:
 	position = pos
 	station_name = title
+	_accent_color = accent_color
 
 	var back_glow := Sprite2D.new()
 	back_glow.texture = load("res://assets/vfx/vfx_soft_glow.png") as Texture2D
 	back_glow.position = Vector2(0, -14)
 	back_glow.scale = Vector2(2.6, 2.6)
-	back_glow.modulate = Color(1.0, 0.93, 0.80, 0.22)
+	back_glow.modulate = Color(accent_color.r, accent_color.g, accent_color.b, 0.26)
 	var add_mat := CanvasItemMaterial.new()
 	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	back_glow.material = add_mat
@@ -55,4 +57,4 @@ func _draw() -> void:
 	var col := Color(0.96, 0.94, 0.86, base_alpha + (0.14 * sin(_time * 3.0) if _player_near else 0.0))
 	draw_arc(Vector2.ZERO, dock_radius, 0.0, TAU, 72, col, 2.2 if _player_near else 1.2, true)
 	if _player_near:
-		draw_arc(Vector2.ZERO, dock_radius - 10.0, 0.0, TAU, 72, Color(0.56, 0.78, 1.0, 0.35), 1.4, true)
+		draw_arc(Vector2.ZERO, dock_radius - 10.0, 0.0, TAU, 72, Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.42), 1.6, true)

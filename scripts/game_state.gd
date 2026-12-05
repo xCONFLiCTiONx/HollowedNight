@@ -106,6 +106,7 @@ func _ready() -> void:
 	var gained := process_offline_progress(true)
 	if not gained.is_empty():
 		last_offline_summary = gained
+		save_game(false)
 
 	# Auto-sync on boot if configured
 	if SettingsStore.load_auto_sync() and not SettingsStore.load_sync_url().is_empty():
@@ -113,9 +114,16 @@ func _ready() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+	if what == NOTIFICATION_APPLICATION_PAUSED \
+			or what == NOTIFICATION_APPLICATION_FOCUS_OUT \
+			or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT \
+			or what == NOTIFICATION_WM_CLOSE_REQUEST \
+			or what == NOTIFICATION_WM_GO_BACK_REQUEST \
+			or what == NOTIFICATION_EXIT_TREE:
 		process_offline_progress(false)
-		save_game(true)
+		save_game(what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST)
+	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		process_offline_progress(true)
 
 
 func has_save() -> bool:
@@ -380,7 +388,7 @@ func _clean_int_dict(raw: Variant) -> Dictionary:
 
 
 func has_meaningful_progress() -> bool:
-	return lifetime_earned > 0 or total_ore_mined > 0 or owned_ships.size() > 1 or deployed_barges.size() > 0 or moon_extractors.size() > 0 or lumens > 300
+	return lifetime_earned > 0 or total_ore_mined > 0 or xp > 0 or not cargo.is_empty() or owned_ships.size() > 1 or deployed_barges.size() > 0 or moon_extractors.size() > 0 or scanned_moons.size() > 0 or lumens > 300
 
 
 # --- Derived Ship, Character & Mining Stats ---
@@ -547,7 +555,7 @@ func process_offline_progress(emit_summary: bool = false) -> String:
 		b["last_tick_ms"] = now
 		dirty = true
 
-	# 3. Offline Moon Extractors (realistic hourly rate ~10 units/hr * level * richness)
+	# 3. Offline Moon Extractors (rewarding hourly rate: 22 units/hr * level * richness)
 	var moon_sk := 1.0 + float(get_skill("moon_harvesting") - 1) * 0.15
 	for ex in moon_extractors:
 		var last_ms := int(ex.get("last_tick_ms", now))
@@ -556,8 +564,8 @@ func process_offline_progress(emit_summary: bool = false) -> String:
 			continue
 		var lvl := maxi(1, int(ex.get("level", 1)))
 		var rich := float(ex.get("richness", 1.0))
-		var rate_per_sec := (10.0 * float(lvl) * rich * moon_sk) / 3600.0
-		var max_cap := float(180 * lvl)
+		var rate_per_sec := (22.0 * float(lvl) * rich * moon_sk) / 3600.0
+		var max_cap := float(320 * lvl)
 		ex["max_storage"] = int(max_cap)
 		var prev_stored := float(ex.get("stored_units", 0.0))
 		var next_stored := minf(max_cap, prev_stored + rate_per_sec * elapsed_sec)
@@ -578,6 +586,8 @@ func process_offline_progress(emit_summary: bool = false) -> String:
 
 	var summary := " · ".join(parts)
 	if dirty:
+		if total_barge_units > 0 or total_moon_units > 0 or not skill_completed_name.is_empty():
+			save_game(false)
 		state_changed.emit()
 		if emit_summary and not summary.is_empty():
 			notification_posted.emit("OFFLINE REPORT: " + summary, Color(0.56, 0.86, 1.0, 1.0))
@@ -588,13 +598,19 @@ func process_offline_progress(emit_summary: bool = false) -> String:
 
 func add_lumens(amount: int) -> void:
 	var v := maxi(0, amount)
+	if v <= 0:
+		return
 	lumens += v
 	lifetime_earned += v
+	save_game(false)
 	state_changed.emit()
 
 
 func add_xp(amount: int) -> void:
-	xp += maxi(0, amount)
+	var v := maxi(0, amount)
+	if v <= 0:
+		return
+	xp += v
 	var needed := pilot_rank * 180
 	while xp >= needed:
 		xp -= needed
@@ -602,6 +618,7 @@ func add_xp(amount: int) -> void:
 		attribute_points += 1
 		notification_posted.emit("RANK UP · LEVEL %d (+1 CHARACTER POINT)" % pilot_rank, Color(1.0, 0.90, 0.62, 1.0))
 		needed = pilot_rank * 180
+	save_game(false)
 	state_changed.emit()
 
 
@@ -624,6 +641,7 @@ func add_cargo_item(item_id: String, amount: int = 1) -> int:
 	if GameData.ORES.has(item_id):
 		total_ore_mined += accepted
 		_advance_contracts("mine", current_sector_id, accepted)
+	save_game(false)
 	state_changed.emit()
 	return accepted
 
@@ -834,7 +852,7 @@ func deploy_moon_extractor(sector_id: String, moon_def: Dictionary) -> bool:
 		"richness": float(moon_def["richness"]),
 		"level": 1,
 		"stored_units": 0.0,
-		"max_storage": 180,
+		"max_storage": 320,
 		"last_tick_ms": _now_ms(),
 	})
 	add_xp(120)
@@ -842,6 +860,26 @@ func deploy_moon_extractor(sector_id: String, moon_def: Dictionary) -> bool:
 	state_changed.emit()
 	notification_posted.emit("MOON EXTRACTOR ONLINE: %s" % str(moon_def["name"]).to_upper(), Color(0.56, 0.86, 1.0, 1.0))
 	return true
+
+
+func upgrade_moon_extractor(moon_id: String) -> bool:
+	for ex in moon_extractors:
+		if str(ex["moon_id"]) == moon_id:
+			var cur_lvl := maxi(1, int(ex.get("level", 1)))
+			if cur_lvl >= 4:
+				return false
+			var cost := 1200 * (cur_lvl + 1)
+			if lumens < cost:
+				return false
+			process_offline_progress(false)
+			lumens -= cost
+			ex["level"] = cur_lvl + 1
+			ex["max_storage"] = 320 * (cur_lvl + 1)
+			save_game(true)
+			state_changed.emit()
+			notification_posted.emit("MOON EXTRACTOR UPGRADED TO LV %d" % (cur_lvl + 1), Color(1.0, 0.90, 0.62, 1.0))
+			return true
+	return false
 
 
 func collect_moon_extractor(moon_id: String) -> int:

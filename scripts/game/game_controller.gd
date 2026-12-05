@@ -12,6 +12,7 @@ const SECTOR_BOUNDS := Rect2(-2200.0, -1200.0, 4400.0, 2400.0)
 var _elapsed := 0.0
 var _hud_sync_timer := 0.0
 var _offline_tick_timer := 0.0
+var _autosave_timer := 0.0
 var _window_focused := true
 var _in_title := true
 var _capture_path := ""
@@ -44,7 +45,14 @@ var _plane_factors := {
 @onready var _void_sky: Sprite2D = $BackdropRoot/Plane0_Sky/VoidSky
 @onready var _nebula_far: Sprite2D = $BackdropRoot/Plane1_Nebula/NebulaFar
 @onready var _nebula_mid: Sprite2D = $BackdropRoot/Plane1_Nebula/NebulaMid
+@onready var _moon_aura: Sprite2D = $BackdropRoot/Plane2_GreatMoon/MoonAura
 @onready var _great_moon: Sprite2D = $BackdropRoot/Plane2_GreatMoon/GreatPaleMoon
+@onready var _orbital_ring: Sprite2D = $BackdropRoot/Plane3_OrbitalRing/OrbitalRingArc
+@onready var _secondary_moon: Sprite2D = $BackdropRoot/Plane3_OrbitalRing/SecondaryMoon
+@onready var _tiny_moon: Sprite2D = $BackdropRoot/Plane3_OrbitalRing/DistantTinyMoon
+@onready var _far_ruin_01: Sprite2D = $BackdropRoot/Plane4_DistantScale/FarRuin01
+@onready var _far_ruin_02: Sprite2D = $BackdropRoot/Plane4_DistantScale/FarRuin02
+@onready var _ambient_dust: CPUParticles2D = $BackdropRoot/AmbientDustMotes
 @onready var _vignette: Sprite2D = $ScreenAtmosphere/ScreenVignette
 
 @onready var _world_station_layer: Node2D = $GameplayWorld/StationLayer
@@ -90,6 +98,19 @@ func _ready() -> void:
 			_title_overlay.visible = false
 		if _hud:
 			_hud.set_settings_open(true)
+	elif GameState.has_save():
+		# Resume directly into the player's saved campaign so returning to the app
+		# after losing focus / OS background kill never feels like a restart!
+		_in_title = false
+		if _title_overlay:
+			_title_overlay.visible = false
+		if _hud:
+			_hud.set_hud_visible(SettingsStore.load_show_hud(), false, true)
+		_apply_power_profile()
+		if not GameState.last_offline_summary.is_empty():
+			var summary := GameState.last_offline_summary
+			GameState.last_offline_summary = ""
+			GameState.notification_posted.emit.call_deferred("OFFLINE REPORT: " + summary, Color(0.56, 0.86, 1.0, 1.0))
 	elif _title_overlay:
 		_in_title = true
 		_title_overlay.show_title(GameState.has_save())
@@ -98,10 +119,12 @@ func _ready() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		_window_focused = false
+		GameState.process_offline_progress(false)
+		GameState.save_game(false)
 		_apply_power_profile()
-	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED:
 		_window_focused = true
 		GameState.process_offline_progress(true)
 		_apply_power_profile()
@@ -225,23 +248,54 @@ func load_sector(sector_id: String) -> void:
 		_station.queue_free()
 		_station = null
 
+	var sky_col: Color = sec.get("sky_tint", Color(0.85, 0.90, 1.0, 1.0))
+	var neb_col: Color = sec.get("nebula_tint", Color(0.82, 0.86, 1.0, 0.94))
+	var neb_mid_col: Color = sec.get("nebula_mid_tint", Color(neb_col.r, neb_col.g, neb_col.b, 0.58))
+	var moon_col: Color = sec.get("moon_tint", Color(0.95, 0.96, 1.0, 1.0))
+	var aura_col: Color = sec.get("aura_tint", Color(0.66, 0.86, 1.0, 1.0))
+	var ruin_col: Color = sec.get("ruin_tint", Color(0.56, 0.64, 0.84, 0.66))
+
 	if _void_sky:
-		_void_sky.modulate = sec["sky_tint"]
+		_void_sky.modulate = sky_col
 	if _nebula_far:
-		_nebula_far.modulate = sec["nebula_tint"]
+		_nebula_far.modulate = neb_col
+	if _nebula_mid:
+		_nebula_mid.modulate = neb_mid_col
 	if _great_moon:
 		var ms := float(sec["moon_scale"])
 		_great_moon.scale = Vector2(ms, ms)
+		_great_moon.modulate = moon_col
+	if _moon_aura:
+		_moon_aura.modulate = Color(aura_col.r, aura_col.g, aura_col.b, 0.28)
+	if _orbital_ring:
+		_orbital_ring.modulate = Color(aura_col.r, aura_col.g, aura_col.b, 0.58)
+	if _secondary_moon:
+		_secondary_moon.modulate = Color(moon_col.r, moon_col.g, moon_col.b, 0.88)
+	if _tiny_moon:
+		_tiny_moon.modulate = Color(aura_col.r, aura_col.g, aura_col.b, 0.82)
+	if _far_ruin_01:
+		_far_ruin_01.modulate = ruin_col
+	if _far_ruin_02:
+		_far_ruin_02.modulate = Color(ruin_col.r, ruin_col.g, ruin_col.b, minf(1.0, ruin_col.a + 0.06))
+	if _ambient_dust:
+		_ambient_dust.color = Color(aura_col.r, aura_col.g, aura_col.b, 0.52)
 
 	# Spawn Sector Citadel / Keepstar
+	var station_pos := Vector2(360.0, -40.0)
 	if bool(sec["has_station"]):
 		_station = StationEntity.new()
-		_station.setup(Vector2(360.0, -40.0), str(sec["station_name"]))
+		_station.setup(station_pos, str(sec["station_name"]), aura_col)
 		_world_station_layer.add_child(_station)
 
-	var start_pos := Vector2(-240.0, 20.0)
+	# Spawn player ship comfortably inside the Citadel's tether radius (360 px)
+	var start_pos := Vector2(180.0, 20.0)
 	_player.reset_at(start_pos)
 	_camera.position = start_pos
+	if is_instance_valid(_station):
+		var near_start := start_pos.distance_to(_station.position) <= _station.dock_radius
+		_station.set_player_near(near_start)
+		if _hud:
+			_hud.set_dock_ready(near_start)
 	_sync_backdrop_parallax()
 
 	# Spawn Mineable Asteroid Belts & Scannable Void Relics (ZERO Enemies!)
@@ -376,6 +430,13 @@ func _process(delta: float) -> void:
 	if _offline_tick_timer >= 5.0:
 		_offline_tick_timer = 0.0
 		GameState.process_offline_progress(false)
+
+	# Periodic local autosave every 15s while playing so sudden OS kills never lose progress
+	if not _in_title:
+		_autosave_timer += delta
+		if _autosave_timer >= 15.0:
+			_autosave_timer = 0.0
+			GameState.save_game(false)
 
 	if _player:
 		_player.step_flight(delta, modal_blocking, SECTOR_BOUNDS)

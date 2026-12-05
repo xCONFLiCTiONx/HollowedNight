@@ -57,6 +57,18 @@ func _initialize() -> void:
 	var after_4_hr: int = int(floor(float(gs.deployed_barges[0]["stored_units"])))
 	assert(after_4_hr >= 40 and after_4_hr <= 80, "4 hours offline should yield ~56 units, got: " + str(after_4_hr))
 
+	# 4b. Offline Moon Extractor test (deploy, simulate 3 hours offline across save/reload)
+	gs.add_lumens(1500)
+	var moons: Array = GameData.SECTORS["sanctuary_reach"]["moons"]
+	assert(gs.deploy_moon_extractor("sanctuary_reach", moons[0]) == true, "Should deploy Moon Extractor")
+	assert(gs.moon_extractors.size() == 1, "Should have 1 moon extractor")
+	gs.moon_extractors[0]["last_tick_ms"] = now_ms - 10800 * 1000
+	gs.save_game(false)
+	assert(gs.load_game() == true, "Should reload save with moon extractor")
+	gs.process_offline_progress(false)
+	var moon_stored: int = int(floor(float(gs.moon_extractors[0]["stored_units"])))
+	assert(moon_stored >= 55 and moon_stored <= 80, "3 hours offline moon extractor should yield ~66 units, got: " + str(moon_stored))
+
 	# 5. Fallout-style Attribute Training & 100% Speech Check
 	assert(gs.spend_attribute_point("charisma") == true, "Should raise Charisma to 3")
 	assert(gs.get_attr("charisma") == 3, "Charisma should be 3")
@@ -65,12 +77,25 @@ func _initialize() -> void:
 	assert(bool(rumor_res["ok"]) == true, "Archivist Vaelen rumor check should succeed at Charisma 3")
 	assert(gs.rumor_stashes.size() == 1, "Rumor success should chart 1 secret stash")
 
-	# 6. Save/Load persistence check
+	# 6. Offline Moon Extractor + Barge Save/Reload persistence check (close app -> reopen 4h later)
+	gs.add_lumens(4000)
+	assert(gs.survey_sector_moons("sanctuary_reach") >= 1, "Should survey sector moons")
+	assert(gs.upgrade_moon_extractor(str(moons[0]["id"])) == true, "Should upgrade Moon Extractor to Lv 2")
+	gs.deployed_barges[0]["stored_units"] = 0.0
+	gs.deployed_barges[0]["last_tick_ms"] = now_ms - 14400 * 1000
+	gs.moon_extractors[0]["stored_units"] = 0.0
+	gs.moon_extractors[0]["last_tick_ms"] = now_ms - 14400 * 1000
 	gs.warp_to_sector("umbral_basin")
 	gs.save_game(false)
 	assert(gs.load_game() == true, "Save file should reload cleanly")
 	assert(gs.current_sector_id == "umbral_basin", "Reloaded sector should be umbral_basin")
 	assert(gs.deployed_barges.size() == 1, "Reloaded barges should persist")
+	assert(gs.moon_extractors.size() == 1, "Reloaded moon extractors should persist")
+	var offline_msg: String = gs.process_offline_progress(false)
+	assert(not offline_msg.is_empty(), "Offline report should summarize barge & moon gains")
+	assert(int(floor(float(gs.deployed_barges[0]["stored_units"]))) >= 40, "Barge should accumulate ore across close/reopen")
+	assert(int(floor(float(gs.moon_extractors[0]["stored_units"]))) >= 140, "Lv 2 Moon Extractor should accumulate ore across close/reopen")
+	assert(int(gs.moon_extractors[0]["level"]) == 2, "Moon Extractor should be Lv 2")
 
 	# Reset back to clean starter campaign for first launch
 	gs.reset_new_game(true)
